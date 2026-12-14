@@ -1,0 +1,62 @@
+name: Compilar APK de Changuito
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Apuntar la app a los precios de este repositorio
+        run: sed -i "s#__REPO__#${GITHUB_REPOSITORY}#g" src/config.js
+
+      - name: Armar la app web
+        run: npm run build
+
+      - name: Pasar la app al proyecto Android
+        run: npx cap sync android
+
+      - name: Compilar la APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Renombrar la APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Changuito.apk
+
+      - name: Guardar la APK en esta ejecución
+        uses: actions/upload-artifact@v4
+        with:
+          name: Changuito-apk
+          path: Changuito.apk
+
+      - name: Publicar la APK para descargar
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Changuito versión ${{ github.run_number }}
+          body: Descargá Changuito.apk desde Assets e instalala en el teléfono Android.
+          files: Changuito.apk

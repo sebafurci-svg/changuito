@@ -1,0 +1,234 @@
+{
+ "actualizado": "2026-12-13",
+ "vigencia": "Promos de diciembre 2026",
+ "nota": "Revisado en jumbo.com.ar el 13/12. Confirmá en caja antes de pagar.",
+ "promos": [
+  {
+   "dias": [
+    1
+   ],
+   "medio": "CencoPay Cuenta",
+   "tag": "cencopay-cuenta",
+   "pct": 25,
+   "tipo": "Descuento en caja",
+   "tope": 15000,
+   "topeTxt": "por día",
+   "canal": "Solo en sucursal",
+   "cond": "Pagando con QR y cuenta digital CencoPay. Sin compra mínima. No se suma a otras promos"
+  },
+  {
+   "dias": [
+    1
+   ],
+   "medio": "Club El Tribuno",
+   "tag": "club-el-tribuno",
+   "pct": 15,
+   "tipo": "Descuento en caja",
+   "min": 1000,
+   "canal": "Jumbo Salta",
+   "cond": "Presentando la tarjeta Club El Tribuno y DNI, con cualquier medio de pago. No incluye carnes, verduras, azúcar, aceites de girasol y mezcla, Precios Cuidados ni algunos vinos y espumantes. No se suma a otras promos"
+  },
+  {
+   "dias": [
+    2,
+    4
+   ],
+   "medio": "MODO",
+   "tag": "modo",
+   "pct": 20,
+   "tipo": "Reintegro",
+   "tope": 25000,
+   "topeTxt": "por mes",
+   "min": 100000,
+   "canal": "Sucursal y online",
+   "cond": "Con débito o crédito en 1 cuota adheridos a MODO. Según Jumbo, se puede sumar a otras promos que se paguen con MODO"
+  },
+  {
+   "dias": [
+    2,
+    4
+   ],
+   "medio": "Banco Macro (con MODO)",
+   "tag": "macro",
+   "pct": 20,
+   "tipo": "Reintegro",
+   "tope": 25000,
+   "topeTxt": "por mes",
+   "canal": "Sucursal y online",
+   "cond": "Promo del banco pagando con MODO, hasta el 31/12. Confirmá con Macro si se suma a la de MODO"
+  },
+  {
+   "dias": [
+    2,
+    4
+   ],
+   "medio": "Santander (con MODO)",
+   "tag": "santander",
+   "pct": 20,
+   "tipo": "Reintegro",
+   "tope": 25000,
+   "topeTxt": "por mes",
+   "min": 100000,
+   "canal": "Sucursal y online",
+   "cond": "Promo del banco pagando con MODO. Confirmá con Santander si se suma a la de MODO"
+  },
+  {
+   "dias": [
+    2,
+    4
+   ],
+   "medio": "Supervielle (con MODO)",
+   "tag": "supervielle",
+   "pct": 20,
+   "tipo": "Reintegro",
+   "tope": 25000,
+   "topeTxt": "por mes",
+   "canal": "Sucursal",
+   "cond": "Débito Visa y crédito Visa/Mastercard de paquetes del banco"
+  },
+  {
+   "dias": [
+    2
+   ],
+   "medio": "Naranja X Plan Épico",
+   "tag": "naranjax-epico",
+   "pct": 30,
+   "tipo": "Reintegro",
+   "tope": 12000,
+   "topeTxt": "por semana",
+   "canal": "Sucursal y online",
+   "cond": "Crédito o débito Visa Naranja X. Hasta agotar 80.000 reintegros"
+  },
+  {
+   "dias": [
+    2
+   ],
+   "medio": "Naranja X Plan Turbo",
+   "tag": "naranjax-turbo",
+   "pct": 25,
+   "tipo": "Reintegro",
+   "tope": 9500,
+   "topeTxt": "por semana",
+   "canal": "Sucursal y online",
+   "cond": "Crédito o débito Visa Naranja X. Hasta agotar 80.000 reintegros"
+  },
+  {
+   "dias": [
+    2
+   ],
+   "medio": "Naranja X Plan Inicial",
+   "tag": "naranjax-inicial",
+   "pct": 20,
+   "tipo": "Reintegro",
+   "tope": 3000,
+   "topeTxt": "por semana",
+   "canal": "Sucursal y online",
+   "cond": "Crédito o débito Visa Naranja X. Hasta agotar 80.000 reintegros"
+  },
+  {
+   "dias": [
+    3
+   ],
+   "medio": "CencoPay crédito",
+   "tag": "cencopay-credito",
+   "pct": 20,
+   "tipo": "Descuento",
+   "canal": "Solo online",
+   "cond": "Más 3 cuotas sin interés en toda la compra, con QR o tarjeta física CencoPay"
+  },
+  {
+   "dias": [
+    3
+   ],
+   "medio": "Jubilados y mayores de 60",
+   "tag": "jubilado",
+   "pct": 10,
+   "tipo": "Descuento en caja",
+   "canal": "Sucursal, online y telefónica",
+   "cond": "Presentando tu Jumbo+. En Salta es 10% (15% pagando con CencoPay). No se suma a otras promos"
+  },
+  {
+   "dias": [
+    4
+   ],
+   "medio": "CencoPay",
+   "tag": [
+    "cencopay-credito",
+    "cencopay-cuenta"
+   ],
+   "pct": 25,
+   "tipo": "Descuento",
+   "canal": "Sucursal y online",
+   "cond": "Solo productos seleccionados de galletitas, bebidas sin alcohol, perfumería y limpieza. Más 3 cuotas sin interés"
+  },
+  {
+   "dias": [
+    4
+   ],
+   "medio": "Naranja X crédito",
+   "tag": [
+    "naranjax-inicial",
+    "naranjax-turbo",
+    "naranjax-epico"
+   ],
+   "pct": 20,
+   "tipo": "Reintegro",
+   "tope": 15000,
+   "canal": "Solo online",
+   "cond": "El reintegro aparece en el resumen dentro de los 60 días"
+  },
+  {
+   "dias": [
+    4
+   ],
+   "medio": "American Express",
+   "tag": "amex",
+   "etiqueta": "$100.000",
+   "tipo": "Reintegro mensual",
+   "canal": "Sucursal y online (entrega los jueves)",
+   "cond": "Si en el mes comprás $400.000 o más pagando todo con la tarjeta, te devuelven $100.000 por mes. No incluye electro, carnes y varias bodegas. No se suma a otras promos"
+  },
+  {
+   "dias": [
+    5,
+    6,
+    0
+   ],
+   "medio": "CencoPay Cuenta",
+   "tag": "cencopay-cuenta",
+   "pct": 40,
+   "tipo": "Descuento en caja",
+   "tope": 15000,
+   "topeTxt": "por día",
+   "canal": "Solo en sucursal",
+   "cond": "Solo galletitas, cervezas, chocolates, golosinas y conservas de verduras, legumbres y frutas seleccionadas. Con QR y cuenta digital. Sin compra mínima"
+  },
+  {
+   "dias": [
+    1,
+    3
+   ],
+   "medio": "Club La Gaceta",
+   "tag": "club-la-gaceta",
+   "pct": 15,
+   "tipo": "Descuento en caja",
+   "canal": "Solo Jumbo Tucumán y jumbo.com.ar",
+   "cond": "No vale en Jumbo Salta. No incluye electro, carnes ni algunas bodegas"
+  }
+ ],
+ "eventos": [],
+ "suscripciones": [
+  {
+   "nombre": "Jumbo Prime",
+   "tag": "jumbo-prime",
+   "costo": "$5.500 por mes",
+   "beneficio": "Ofertas semanales exclusivas, envío gratis desde $60.000 y, si en el mes no ahorrás lo que pagaste, te devuelven un cupón por ese monto. Incluye Jumbo Salta (Sarmiento y Arenales) y San Lorenzo."
+  },
+  {
+   "nombre": "Jumbo Más",
+   "tag": "jumbo-mas",
+   "costo": "Gratis",
+   "beneficio": "Suma puntos y es necesario para Jumbo al 100 y para Jumbo Prime."
+  }
+ ]
+}

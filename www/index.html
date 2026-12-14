@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Changuito</title>
+<meta name="claude:search" content="Calculadora de compras para el supermercado. Sacás una foto del producto con su cartel de precio, la app lee el precio y la promoción, te pregunta la cantidad y suma el total con el ahorro. Al terminar revisa la foto del ticket, guarda productos favoritos (por nombre o código de barras), guarda cada compra de forma privada para cada persona y muestra estadísticas de gasto e inflación personal, con descarga en Excel.">
+<script src="native.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#151515,#f3f3f3);--mut:light-dark(#666,#a5a5a5);--line:light-dark(#e6e6e6,#2c2c2c);--tag:#ffd400;--red:#e0241b;--card:light-dark(#f6f6f6,#1d1d1d);--ok:light-dark(#0f7a3a,#3fbf74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip;padding-bottom:150px;padding-top:env(safe-area-inset-top)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select{font-size:16px;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+nav{position:sticky;top:0;z-index:6;background:#151515}
+nav .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav a{color:#ccc;text-decoration:none;text-align:center;padding:13px 2px;font-weight:700;font-size:14px;border-bottom:4px solid transparent}
+nav a[aria-current=page]{color:#fff;border-color:var(--tag)}
+</style>
+<nav><div class="wrap"><a href="#compra">Compra</a><a href="#favoritos" id="favTab">Favoritos</a><a href="#historial">Historial</a><a href="#estadisticas">Estadísticas</a></div></nav>
+
+<main id="v-compra">
+<style>
+header{background:var(--tag);color:#151515}
+header .wrap{padding-block:20px 22px}
+h1{font-size:34px;line-height:1.05;margin:0 0 4px;font-weight:900;letter-spacing:-.02em}
+header p{margin:0 0 16px;font-size:15px}
+.acts{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+.cam{background:#151515;color:#fff;min-height:64px;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px}
+.man{background:#fff;color:#151515;border:2px solid #151515}
+.cam svg{width:26px;height:26px;flex:none}
+.pqb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:6px;background:#fff;color:#151515;border:2px solid #151515}
+.pqb svg{width:22px;height:22px}
+.gal{background:none;color:#151515;text-decoration:underline;font-weight:700;font-size:15px;padding:0;min-height:40px;margin-top:6px}
+.memw{background:#fff;color:#151515;border-radius:12px;padding:10px 12px;margin:8px 0 0;font-size:15px}
+</style>
+<header><div class="wrap">
+  <h1>Changuito</h1>
+  <p>Sacale foto al producto con su cartel de precio. Yo leo el precio y la promo, vos me decís cuántos llevás.</p>
+  <div class="acts">
+    <button class="cam" id="camBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/></svg>Escanear producto</button>
+    <button class="man" id="manBtn">Cargar a mano</button>
+  </div>
+  <button class="gal" id="galBtn">o elegí una foto de la galería</button>
+  <p class="memw" id="memWarn" hidden></p>
+  <input type="file" id="file" accept="image/*" capture="environment" hidden>
+</div></header>
+
+<style>
+.pcard{padding-top:14px}
+.pcard details{background:var(--card);border-radius:14px;padding:12px 14px}
+.pcard summary{cursor:pointer;font-weight:900;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.pcard summary::-webkit-details-marker{display:none}
+.pcard summary small{font-weight:500;color:var(--mut);font-size:13px}
+.pl2{list-style:none;margin:10px 0 0;padding:0}
+.pl2 li{padding:9px 0;border-top:1px dashed var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:15px}
+.pl2 b.pc{font-size:20px;font-weight:900;color:var(--red);text-align:end}
+.pl2 .c{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.pl2 li.no{opacity:.55}
+.pl2 li.no b.pc{color:var(--mut)}
+.est{background:var(--tag);color:#151515;border-radius:10px;padding:8px 12px;margin-top:10px;font-size:15px;font-weight:700}
+.wk{display:grid;gap:6px;margin-top:8px;font-size:14px}
+.wk div{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px}
+.wk div.hoy{font-weight:900}
+.pmeta{font-size:12px;color:var(--mut);margin-top:10px}
+.pcard h4{margin:14px 0 2px;font-size:15px}
+.pcard .lnk{padding:0;min-height:32px}
+.pbtn{background:var(--red);color:#fff;width:100%;margin-top:10px}
+</style>
+<style>
+.supbox{padding-top:14px}
+.supbox p{margin:0 0 8px;font-weight:700}
+.supchips{display:flex;flex-wrap:wrap;gap:8px}
+.supchips button{background:var(--card);min-height:40px;font-size:15px;border:2px solid transparent}
+.supchips button[aria-pressed=true]{border-color:var(--red);background:var(--bg)}
+.supcur{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px}
+.supcur .lnk{min-height:32px}
+</style>
+<div class="wrap supbox" id="supBox"></div>
+<div class="wrap pcard" id="promoCard"></div>
+
+<style>
+.bud{display:flex;gap:10px;align-items:center;padding-block:14px;border-bottom:1px solid var(--line)}
+.bud label{font-size:14px;color:var(--mut);white-space:nowrap}
+.bud input{max-width:180px}
+.meter{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin-top:-6px;margin-bottom:6px}
+.meter i{display:block;height:100%;background:var(--ok);width:0}
+.meter.over i{background:var(--red)}
+#list{list-style:none;margin:0;padding:0}
+#list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 0;border-bottom:1px dashed var(--line)}
+.nm{font-weight:700}
+.dt{font-size:14px;color:var(--mut)}
+.pr{text-align:end;font-weight:900;font-size:18px}
+.sv{grid-column:1/-1;font-size:14px;color:var(--red);font-weight:700}
+.row-acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.row-acts button{min-height:36px;padding:0 12px;font-size:14px;background:var(--card)}
+.empty{text-align:center;color:var(--mut);padding:40px 0}
+.head2{display:flex;justify-content:space-between;align-items:center;padding-top:18px}
+.head2 h2{font-size:20px;margin:0}
+.lnk{background:none;color:var(--red);font-size:14px;padding:0 4px}
+.finbtn{width:100%;background:var(--red);color:#fff;font-size:18px;min-height:56px;margin:20px 0 8px}
+.pend{background:var(--card);border-radius:12px;padding:10px 14px;font-size:14px;margin-top:12px}
+</style>
+<div class="wrap">
+  <div class="bud"><label for="budget">Presupuesto</label><input id="budget" type="number" inputmode="decimal" placeholder="Opcional, ej. 80000"><span id="budLeft" style="font-size:14px;color:var(--mut)"></span></div>
+  <div class="meter" id="meter" hidden><i></i></div>
+  <div class="head2"><h2 id="cnt">Tu compra</h2><button class="lnk" id="clear" hidden>Vaciar</button></div>
+  <ul id="list"></ul>
+  <p class="empty" id="empty">Todavía no cargaste nada. Arrancá escaneando el primer producto.</p>
+  <button class="finbtn" id="finBtn" hidden>Terminar compra y revisar ticket</button>
+  <p class="pend" id="pendMsg" hidden></p>
+</div>
+</main>
+
+<main id="v-favoritos" hidden>
+<style>
+.fadd{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;background:var(--card);border-radius:14px;padding:14px;margin-bottom:18px}
+.fadd .g2 .f{margin:0}
+.fadd button{background:var(--red);color:#fff}
+.fadd .bcb{background:#151515;color:#fff}
+:root:not([data-theme=light]) .fadd .bcb{background:light-dark(#151515,#f3f3f3);color:light-dark(#fff,#151515)}
+.fnow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-4px 0 14px}
+.fnow button{background:var(--tag);color:#151515}
+.fnow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-4px 0 14px}
+.fnow button{background:var(--tag);color:#151515}
+.fl{list-style:none;margin:0;padding:0}
+.fl li{border-bottom:1px dashed var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
+.fl .of{grid-column:1/-1;background:var(--tag);color:#151515;border-radius:10px;padding:8px 12px;font-size:15px}
+.fl .of a{color:#151515;font-weight:700}
+.fl .sin{grid-column:1/-1;font-size:13px;color:var(--mut)}
+.fl li>button{min-height:36px;font-size:14px;background:var(--card);padding:0 12px}
+</style>
+<div class="wrap sec">
+  <h2>Tus favoritos</h2>
+  <p class="sub" id="fSub">Guardá lo que siempre comprás. Podés escribir el nombre o escanear el código de barras.</p>
+  <form class="fadd" id="favForm">
+    <div class="f" style="margin:0"><label for="favName">Producto</label><input id="favName" list="known" placeholder="Nombre o números del código de barras"></div>
+    <div class="g2"><button type="button" class="bcb" id="bcCam">Escanear código</button><button type="button" class="bcb" id="bcUp">Subir foto</button></div>
+    <input type="file" id="bcFileCam" accept="image/*" capture="environment" hidden><input type="file" id="bcFileUp" accept="image/*" hidden>
+    <p class="status" id="bcStatus" style="margin:0" hidden></p>
+    <div class="g2">
+      <div class="f"><label for="favMax">Me conviene por debajo de ($)</label><input id="favMax" type="number" inputmode="decimal" placeholder="Opcional"></div>
+      <div class="f"><label for="favNote">Nota</label><input id="favNote" placeholder="Ej. cualquier marca"></div>
+    </div>
+    <button type="submit">Agregar a favoritos</button>
+  </form>
+  <div class="fnow"><button type="button" id="favNow">Buscar ofertas ahora</button><span class="status" id="favNowSt"></span></div>
+  <ul class="fl" id="favList"></ul>
+  <p class="note" id="favMeta"></p>
+</div>
+</main>
+
+<input type="file" id="rstFile" accept="application/json,.json" hidden>
+<main id="v-historial" hidden>
+<style>
+.sec{padding-block:22px}
+.sec h2{font-size:28px;line-height:1.05;margin:0 0 6px;font-weight:900}
+.sub{color:var(--mut);margin:0 0 16px;font-size:15px}
+.hl{list-style:none;margin:0;padding:0}
+.hl>li{border-bottom:1px solid var(--line)}
+.hl summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:14px 0}
+.hl summary::-webkit-details-marker{display:none}
+.bad{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:20px;margin-inline-start:6px;vertical-align:1px}
+.b-ok{background:light-dark(#dff3e6,#173b25);color:var(--ok)}
+.b-red{background:var(--red);color:#fff}
+.b-mut{background:var(--card);color:var(--mut)}
+.det{padding:0 0 16px;font-size:14px}
+.odbox{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border-radius:12px;padding:10px 14px;margin-bottom:18px;font-size:14px}
+.odbox .dot{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none}
+.odbox.ok .dot{background:var(--ok)}.odbox.err .dot{background:var(--red)}.odbox.busy .dot{background:var(--tag)}
+.odbox span{flex:1 1 180px}
+.odbox a{color:inherit;font-weight:700}
+.odbox button{min-height:36px;padding:0 12px;font-size:14px;background:var(--bg)}
+.det table{width:100%;border-collapse:collapse}
+.det td{padding:5px 0;border-bottom:1px dashed var(--line);vertical-align:top}
+.det td:last-child{text-align:end;white-space:nowrap;padding-inline-start:10px}
+</style>
+<div class="wrap sec">
+  <h2>Tus compras</h2>
+  <p class="sub" id="hSub">Cada compra que terminás queda guardada acá, solo para vos.</p>
+  <div class="odbox"></div>
+  <ul class="hl" id="hList"></ul>
+</div>
+</main>
+
+<main id="v-estadisticas" hidden>
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:24px}
+.kpi{background:var(--card);border-radius:14px;padding:14px}
+.kpi small{display:block;color:var(--mut);font-size:13px}
+.kpi b{font-size:26px;font-weight:900;line-height:1.1}
+.kpi.hot{background:var(--tag);color:#151515}.kpi.hot small{color:#333}
+h3.t{font-size:20px;margin:26px 0 4px}
+.bars{display:grid;gap:8px;margin-top:10px}
+.bar{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.bar .tr{height:22px;background:var(--card);border-radius:6px;overflow:hidden;display:flex}
+.bar .tr i{display:block;height:100%;background:#151515}
+:root:not([data-theme=light]) .bar .tr i{background:light-dark(#151515,#e9e9e9)}
+.bar .tr i.s{background:var(--tag)}
+.bar .tr i.up{background:var(--red)}.bar .tr i.dn{background:var(--ok)}
+.leg{font-size:13px;color:var(--mut);margin-top:6px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:0}
+.pl{list-style:none;margin:10px 0 0;padding:0}
+.pl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.pl .v{font-weight:900;text-align:end}
+.pl .v.up{color:var(--red)}.pl .v.dn{color:var(--ok)}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+</style>
+<div class="wrap sec">
+  <h2>Tus consumos</h2>
+  <p class="sub" id="sSub">Con cada compra guardada se arma tu gasto mensual y tu propia inflación.</p>
+  <div class="odbox"></div>
+  <div id="sBody"></div>
+</div>
+</main>
+
+<style>
+.tot{position:fixed;inset:auto 0 0 0;background:#151515;color:#fff;padding:14px 0 calc(14px + env(safe-area-inset-bottom));z-index:5}
+.tot .wrap{display:flex;justify-content:space-between;align-items:end;gap:12px}
+.tot small{display:block;font-size:13px;color:#bbb}
+.tot b{font-size:30px;font-weight:900;line-height:1}
+.tot .s{text-align:end;font-size:14px}
+.tot .s em{font-style:normal;color:var(--tag);font-weight:700;font-size:17px}
+</style>
+<div class="tot" id="tot"><div class="wrap">
+  <div><small>Total a pagar</small><b id="total">$ 0</b></div>
+  <div class="s"><small id="lista">Sin promos: $ 0</small><em id="ahorro">Ahorrás $ 0</em></div>
+</div></div>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.55);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.panel{background:var(--bg);width:100%;max-width:640px;border-radius:20px 20px 0 0;max-height:94vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.panel h3{margin:0 0 12px;font-size:22px}
+.ph{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.ph img{width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none}
+.status{font-size:15px;color:var(--mut)}
+.f{display:grid;gap:4px;margin-bottom:12px}
+.f label{font-size:13px;color:var(--mut)}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.qty{background:var(--tag);color:#151515;border-radius:14px;padding:14px;margin:6px 0 12px}
+.qty p{margin:0 0 8px;font-weight:900;font-size:18px}
+.step{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px}
+.step button{background:#151515;color:#fff;font-size:26px;padding:0}
+.step input{text-align:center;font-size:24px;font-weight:900;background:#fff;color:#151515;border-color:#151515}
+.calc{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.calc div{display:flex;justify-content:space-between;gap:10px}
+.calc .big{font-size:24px;font-weight:900;margin-top:4px}
+.calc .red{color:var(--red);font-weight:700}
+.hint{font-size:14px;color:var(--red);font-weight:700;margin:-4px 0 12px}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;margin-bottom:12px}
+.chk input{width:22px;min-height:22px;height:22px;accent-color:var(--red)}
+.btns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
+.btns .no{background:var(--card)}
+.btns .yes{background:var(--red);color:#fff;font-size:18px}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+<div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <h3 id="shT">Producto</h3>
+  <div class="ph" id="phBox" hidden><img id="phImg" alt="Foto del producto"><div class="status" id="status"></div></div>
+  <div class="ofbox" id="ofBox" hidden></div>
+  <div class="f"><label for="fName">Producto</label><input id="fName" list="known" placeholder="Ej. Yerba Playadito 1 kg"></div>
+  <datalist id="known"></datalist>
+  <div class="g2">
+    <div class="f"><label for="fPrice">Precio unitario ($)</label><input id="fPrice" type="number" inputmode="decimal" step="0.01"></div>
+    <div class="f"><label for="fUnit">Se vende por</label><select id="fUnit"><option value="u">Unidad</option><option value="kg">Kilo</option></select></div>
+  </div>
+  <div class="f"><label for="fPromo">Promoción</label>
+    <select id="fPromo">
+      <option value="none">Sin promo</option>
+      <option value="nxm">Llevá N, pagá M (2x1, 3x2, 4x3…)</option>
+      <option value="second">2da unidad con % de descuento</option>
+      <option value="pct">% de descuento en todas</option>
+      <option value="qty">Llevando N o más, precio especial c/u</option>
+    </select></div>
+  <div class="g2" id="pA" hidden>
+    <div class="f"><label for="fN" id="lN">Llevás</label><input id="fN" type="number" inputmode="numeric"></div>
+    <div class="f"><label for="fM" id="lM">Pagás</label><input id="fM" type="number" inputmode="decimal"></div>
+  </div>
+  <div class="f" id="pCond" hidden><label for="fCond">Condición (tarjeta, app, tope…)</label><input id="fCond" placeholder="Ej. con tarjeta del súper"></div>
+  <label class="chk" id="pApply" hidden><input type="checkbox" id="fApply" checked> Cumplo la condición, aplicar promo</label>
+  <div class="qty">
+    <p id="qQ">¿Cuántas unidades llevás?</p>
+    <div class="step"><button id="qMinus" aria-label="Menos">−</button><input id="fQty" type="number" inputmode="decimal" value="1" aria-label="Cantidad"><button id="qPlus" aria-label="Más">+</button></div>
+  </div>
+  <p class="hint" id="hint" hidden></p>
+  <div class="calc">
+    <div><span>Sin promo</span><span id="cList">$ 0</span></div>
+    <div class="red" id="cSaveRow"><span>Descuento</span><span id="cSave">$ 0</span></div>
+    <div class="big"><span>Pagás</span><span id="cPay">$ 0</span></div>
+  </div>
+  <div class="btns"><button class="no" id="cancel">Cancelar</button><button class="yes" id="save">Agregar al changuito</button></div>
+</div></div>
+
+<style>
+.tk{background:var(--tag);color:#151515;border-radius:14px;padding:16px;margin-bottom:14px}
+.tk p{margin:0 0 12px;font-weight:700}
+.tk .cam{width:100%}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumbs img{width:64px;height:84px;object-fit:cover;border-radius:8px;border:2px solid #151515}
+.verdict{border-radius:14px;padding:16px;margin-bottom:12px;color:#fff;background:var(--ok)}
+.verdict.bad2{background:var(--red)}
+.verdict b{display:block;font-size:24px;line-height:1.1;font-weight:900}
+.verdict span{font-size:15px}
+.rl{list-style:none;margin:0 0 12px;padding:0}
+.rl li{padding:10px 0;border-bottom:1px dashed var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:15px}
+.rl .x{font-size:13px;color:var(--mut);grid-column:1/-1}
+.rl .st{font-weight:900;text-align:end}
+.st.de_mas{color:var(--red)}.st.ok{color:var(--ok)}.st.de_menos,.st.falta_en_ticket,.st.no_cargado{color:var(--mut)}
+.claim{background:var(--card);border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:12px;white-space:pre-wrap}
+.full{width:100%;margin-bottom:10px}
+.dark{background:#151515;color:#fff}
+:root:not([data-theme=light]) .dark{background:light-dark(#151515,#f3f3f3);color:light-dark(#fff,#151515)}
+.ghost{background:var(--card)}
+</style>
+<style>
+.viewer{align-items:center;background:rgb(0 0 0/.88);z-index:20}
+.vbox{width:100%;max-width:640px;max-height:100vh;overflow:auto;padding:16px;color:#fff;text-align:center}
+.vbox img{max-width:100%;max-height:72vh;border-radius:12px;background:#222}
+.vbox p{margin:12px 0;font-size:16px}
+.vbox button{background:#fff;color:#151515;width:100%;max-width:320px}
+.phb{background:var(--tag)!important;color:#151515}
+.rl .phbtn{grid-column:1/-1;justify-self:start;min-height:36px;font-size:14px;background:var(--tag);color:#151515;margin-top:4px}
+.hph{width:56px;height:56px;object-fit:cover;border-radius:8px;cursor:pointer;display:block;margin-top:4px}
+</style>
+<style>
+.pg{margin:0 0 14px}
+.pg h4{margin:0 0 6px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:flex;align-items:center;gap:6px;background:var(--card);border-radius:22px;padding:0 12px;min-height:40px;font-size:15px;cursor:pointer;border:2px solid transparent}
+.chips input{width:18px;height:18px;min-height:0;accent-color:var(--red)}
+.chips label:has(input:checked){border-color:var(--red)}
+textarea{font:inherit;font-size:16px;width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);color:inherit;min-height:70px}
+</style>
+<div class="sheet" id="perfil" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="pfT">
+  <h3 id="pfT">Tus tarjetas y suscripciones</h3>
+  <p class="status" style="margin:0 0 14px">Marcá lo que tenés. Con esto te muestro, cada vez que empezás una compra, qué descuentos podés usar ese día.</p>
+  <div id="pfGroups"></div>
+  <div class="f"><label for="pfCards">Detalle de tus tarjetas (opcional)</label><textarea id="pfCards" placeholder="Ej. Visa crédito Macro, Mastercard débito Santander, Naranja X"></textarea></div>
+  <div class="f" id="pfSueldoBox" hidden><label for="pfSueldo">¿En qué banco cobrás el sueldo?</label><input id="pfSueldo" placeholder="Ej. Macro"></div>
+  <div class="f"><label for="pfOtros">Otras suscripciones o clubes de descuento</label><input id="pfOtros" placeholder="Ej. Club Personal, La Nación+"></div>
+  <p class="status" id="pfStatus"></p>
+  <div class="btns"><button class="no" id="pfCancel">Después</button><button class="yes" id="pfSave">Guardar</button></div>
+</div></div>
+
+<div class="sheet" id="promoSheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="psT">
+  <h3 id="psT">Promos</h3>
+  <div id="psList"></div>
+  <div id="psForm">
+    <div class="pg"><h4>Días</h4><div class="chips" id="psDias"></div></div>
+    <div class="g2"><div class="f"><label for="psMedio">Medio de pago</label><input id="psMedio" placeholder="Ej. Banco Macro"></div><div class="f"><label for="psTag">Es de</label><select id="psTag"></select></div></div>
+    <div class="g2"><div class="f"><label for="psPct">Descuento (%)</label><input id="psPct" type="number" inputmode="decimal"></div><div class="f"><label for="psTipo">Tipo</label><select id="psTipo"><option>Descuento en caja</option><option>Reintegro</option></select></div></div>
+    <div class="g2"><div class="f"><label for="psTope">Tope ($)</label><input id="psTope" type="number" inputmode="decimal" placeholder="Sin tope"></div><div class="f"><label for="psTopeTxt">Tope</label><select id="psTopeTxt"><option>por día</option><option>por semana</option><option selected>por mes</option><option>por compra</option></select></div></div>
+    <div class="g2"><div class="f"><label for="psMin">Compra mínima ($)</label><input id="psMin" type="number" inputmode="decimal"></div><div class="f"><label for="psCond">Condiciones</label><input id="psCond" placeholder="Ej. solo débito"></div></div>
+  </div>
+  <p class="status" id="psStatus"></p>
+  <div class="btns"><button class="no" id="psCancel">Cancelar</button><button class="yes" id="psSave">Guardar</button></div>
+  <input type="file" id="psFile" accept="image/*" capture="environment" hidden>
+</div></div>
+
+<style>
+.ofbox{background:#f4f1e8;color:#151515;border-radius:14px;padding:12px 14px;margin:0 0 12px;font-size:15px;line-height:1.35}
+.ofbox b{font-weight:900}
+.ofbox .bad{color:#b3261e;font-weight:800}
+.ofbox .ok{color:#1b6e3a;font-weight:800}
+.ofbox button{background:none;border:0;padding:6px 0 0;color:inherit;text-decoration:underline;font:inherit;font-weight:700;cursor:pointer}
+.pqbig{background:var(--tag);color:#151515;border-radius:14px;padding:14px;margin-bottom:12px}
+.pqbig small{display:block;font-size:13px}
+.pqbig b{display:block;font-size:30px;font-weight:900;line-height:1.1}
+.pqbig .pm{font-weight:700;margin-top:4px}
+.pql{list-style:none;margin:0 0 12px;padding:0}
+.pql li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.pql li b{text-align:end}
+.pql .dt{grid-column:1/-1}
+</style>
+<div class="sheet" id="pqSheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="pqT">
+  <h3 id="pqT">Precio oficial</h3>
+  <div id="pqBody"></div>
+  <p class="note" id="pqNote"></p>
+  <div class="btns"><button class="no" id="pqClose">Cerrar</button><button class="yes" id="pqAdd">Agregar al changuito</button></div>
+</div></div>
+
+<div class="sheet viewer" id="ask" hidden><div class="panel" role="alertdialog" aria-modal="true" aria-labelledby="askT" style="border-radius:20px;max-width:420px;margin:16px">
+  <h3 id="askT" style="margin-bottom:8px">¿Quitar?</h3><p class="status" id="askD" style="margin:0 0 16px"></p>
+  <div class="btns"><button class="no" id="askNo">Cancelar</button><button class="yes" id="askYes">Sí, quitar</button></div>
+</div></div>
+
+<div class="sheet viewer" id="viewer" hidden><div class="vbox" role="dialog" aria-modal="true" aria-label="Foto de góndola"><img id="vImg" alt="Foto del precio en góndola"><p id="vCap"></p><button id="vClose">Cerrar</button></div></div>
+
+<div class="sheet" id="fin" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="finT">
+  <h3 id="finT">Terminar compra</h3>
+  <p class="status" id="finSum"></p>
+  <div class="g2">
+    <div class="f"><label for="fSuper">Supermercado</label><input id="fSuper" list="supers" placeholder="Ej. Carrefour"></div>
+    <div class="f"><label for="fFecha">Fecha</label><input id="fFecha" type="date"></div>
+  </div>
+  <datalist id="supers"></datalist>
+  <div id="tkStep">
+    <div class="tk">
+      <p>Ahora sacale una foto al ticket. Si es largo, sacá varias fotos por partes, de arriba hacia abajo.</p>
+      <button class="cam" id="tkCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/></svg><span id="tkCamT">Foto del ticket</span></button>
+      <button type="button" class="gal" id="tkGal">o subí la foto desde la galería</button>
+      <div class="thumbs" id="thumbs"></div>
+      <input type="file" id="tkFile" accept="image/*" capture="environment" hidden>
+    </div>
+    <p class="status" id="tkStatus"></p>
+    <button class="full yes" id="tkCheck" style="background:var(--red);color:#fff" disabled>Revisar ticket</button>
+    <button class="full ghost" id="tkSkip">Guardar sin revisar el ticket</button>
+  </div>
+  <div id="tkRes" hidden>
+    <div class="verdict" id="verdict"></div>
+    <ul class="rl" id="rl"></ul>
+    <div id="claimBox" hidden>
+      <p style="margin:0 0 6px;font-weight:700">Para reclamar en caja</p>
+      <div class="claim" id="claimTxt"></div>
+      <button class="full ghost" id="copyClaim">Copiar texto del reclamo</button>
+    </div>
+    <p class="note" id="tkNote"></p>
+    <button class="full dark" id="tkSave">Guardar compra</button>
+    <button class="full ghost" id="tkRedo">Volver a sacar el ticket</button>
+  </div>
+  <button class="full ghost" id="finCancel">Seguir comprando</button>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=n=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:2}).format(n||0);
+const pct=n=>(n>0?'+':'')+(n*100).toLocaleString('es-AR',{maximumFractionDigits:1})+'%';
+const r2=n=>Math.round((+n||0)*100)/100;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const keyOf=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const KEY='changuito-v1',PKEY='changuito-pendientes';
+let st={items:[],budget:''};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.items))st=s}catch(e){}
+let pending=[];try{pending=JSON.parse(localStorage.getItem(PKEY))||[]}catch(e){}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const savePending=()=>{try{localStorage.setItem(PKEY,JSON.stringify(pending))}catch(e){}};
+let favs=[],favLoaded=false,ofertas=null;
+let profile=null,promoDoc=null,promoLoaded=false,profileLoaded=false,pfAsked=false;
+let uid=null;const P={compras:()=>'data/users/'+uid,perfil:()=>'data/users/'+uid+'/lists/perfil/medios',promos:()=>'data/users/'+uid+'/lists/promos',favs:()=>'data/users/'+uid+'/lists/favs/lista'};
+let myPromos={};
+let scanEan='',scanTok=0,ofRef=null;
+let editId=null,sample=null,db=null,assets=null,abort=null,prevUrl=null,scanBlob=null,hist=[],histLoaded=false;
+const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{try{const r=indexedDB.open('changuito',1);r.onupgradeneeded=()=>{r.result.createObjectStore('fotos');r.result.createObjectStore('odq',{autoIncrement:true})};r.onsuccess=()=>res(r.result);r.onerror=()=>{p=null;rej(r.error)}}catch(e){p=null;rej(e)}}));
+  const tx=(n,m,fn)=>open().then(d=>new Promise((res,rej)=>{const t=d.transaction(n,m);const q=fn(t.objectStore(n));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+  return{put:(n,k,v)=>tx(n,'readwrite',o=>k==null?o.add(v):o.put(v,k)),get:(n,k)=>tx(n,'readonly',o=>o.get(k)),del:(n,k)=>tx(n,'readwrite',o=>o.delete(k)),clear:n=>tx(n,'readwrite',o=>o.clear()),keys:n=>tx(n,'readonly',o=>o.getAllKeys())}})();
+const dropPhoto=id=>idb.del('fotos',id).catch(()=>{});
+let vUrl=null;
+function showPhoto(src,cap){if(vUrl){URL.revokeObjectURL(vUrl);vUrl=null}if(src instanceof Blob){vUrl=URL.createObjectURL(src);src=vUrl}$('vImg').src=src;$('vCap').textContent=cap||'';$('viewer').hidden=false}
+async function showItemPhoto(id,cap){try{const b=await idb.get('fotos',id);if(b)showPhoto(b,cap);else alertMsg('No encontré la foto en este teléfono.')}catch(e){alertMsg('No pude abrir la foto.')}}
+function alertMsg(t){$('vImg').removeAttribute('src');$('vCap').textContent=t;$('viewer').hidden=false}
+
+/* ---------- cálculo ---------- */
+function calc(it){
+  const p=+it.price||0,q=+it.qty||0,list=p*q;let pay=list;
+  const pr=it.promo||{type:'none'};
+  const on=pr.type!=='none'&&(!pr.cond||pr.apply!==false);
+  if(on){
+    const n=+pr.n||0,m=+pr.m||0;
+    if(pr.type==='nxm'&&n>0&&m>=0&&m<n){const k=Math.floor(q/n);pay=(k*m+(q-k*n))*p}
+    else if(pr.type==='second'&&m>0){const k=Math.floor(q/2);pay=(q-k)*p+k*p*(1-m/100)}
+    else if(pr.type==='pct'&&m>0){pay=list*(1-m/100)}
+    else if(pr.type==='qty'&&n>0&&m>0&&q>=n){pay=q*m}
+  }
+  pay=r2(pay);
+  return{list,pay,save:list-pay};
+}
+function promoTxt(pr){
+  if(!pr||pr.type==='none')return'';
+  const c=pr.cond?` (${pr.cond}${pr.apply===false?', no aplicada':''})`:'';
+  if(pr.type==='nxm')return`${pr.n}x${pr.m}${c}`;
+  if(pr.type==='second')return`2da al ${pr.m}% off${c}`;
+  if(pr.type==='pct')return`${pr.m}% off${c}`;
+  if(pr.type==='qty')return`Llevando ${pr.n}+, ${fmt(pr.m)} c/u${c}`;
+  return'';
+}
+function nextHint(it){
+  const pr=it.promo||{};const q=+it.qty||0;
+  if(it.unit==='kg'||pr.type==='none'||(pr.cond&&pr.apply===false))return'';
+  if(pr.type==='nxm'&&+pr.n>0&&q%pr.n!==0){const f=pr.n-q%pr.n;return`Llevando ${f} más completás el ${pr.n}x${pr.m}.`}
+  if(pr.type==='second'&&q%2===1)return`Si llevás 1 más, esa sale con ${pr.m}% de descuento.`;
+  if(pr.type==='qty'&&+pr.n>q)return`Llevando ${pr.n-q} más, todas pasan a ${fmt(pr.m)} c/u.`;
+  return'';
+}
+
+/* ---------- carrito ---------- */
+function render(){
+  let L=0,P=0;
+  $('list').innerHTML=st.items.map(it=>{const c=calc(it);L+=c.list;P+=c.pay;
+    const q=it.unit==='kg'?`${(+it.qty).toLocaleString('es-AR')} kg`:`${it.qty} u.`;
+    const pt=promoTxt(it.promo);
+    return`<li><div><div class="nm">${esc(it.name||'Producto')}</div><div class="dt">${q} × ${fmt(it.price)}${it.unit==='kg'?'/kg':''}${pt?' · '+esc(pt):''}</div></div><div class="pr">${fmt(c.pay)}</div>${c.save>0.005?`<div class="sv">Ahorrás ${fmt(c.save)}</div>`:''}<div class="row-acts"><button data-e="${it.id}">Editar</button><button data-m="${it.id}">−1</button><button data-p="${it.id}">+1</button><button data-d="${it.id}">Quitar</button>${it.photo?`<button class="phb" data-f="${it.id}">Foto</button>`:''}</div></li>`}).join('');
+  $('empty').hidden=st.items.length>0;$('clear').hidden=!st.items.length;$('finBtn').hidden=!st.items.length;
+  const u=st.items.reduce((a,it)=>a+(it.unit==='kg'?1:+it.qty||0),0);
+  $('cnt').textContent=st.items.length?`Tu compra · ${u} ${u===1?'artículo':'artículos'}`:'Tu compra';
+  $('total').textContent=fmt(P);$('lista').textContent='Sin promos: '+fmt(L);$('ahorro').textContent='Ahorrás '+fmt(L-P);
+  const b=+st.budget||0;if(document.activeElement!==$('budget'))$('budget').value=st.budget||'';
+  $('meter').hidden=!b;
+  if(b){const r=b-P;$('budLeft').textContent=r>=0?`Te quedan ${fmt(r)}`:`Te pasaste ${fmt(-r)}`;$('budLeft').style.color=r>=0?'var(--mut)':'var(--red)';$('meter').classList.toggle('over',r<0);$('meter').firstElementChild.style.width=Math.min(100,P/b*100)+'%'}else $('budLeft').textContent='';
+  $('pendMsg').hidden=!pending.length;
+  $('pendMsg').textContent=pending.length?`${pending.length} compra${pending.length>1?'s':''} guardada${pending.length>1?'s':''} solo en este teléfono. Se suben al historial apenas haya conexión.`:'';
+  renderPromos(P);
+  return{L,P};
+}
+
+/* ---------- hoja de producto ---------- */
+function readForm(){
+  return{name:$('fName').value.trim(),price:+$('fPrice').value||0,unit:$('fUnit').value,qty:+$('fQty').value||0,
+    promo:{type:$('fPromo').value,n:+$('fN').value||0,m:+$('fM').value||0,cond:$('fCond').value.trim(),apply:$('fApply').checked}};
+}
+function promoUI(){
+  const t=$('fPromo').value;
+  $('pA').hidden=t==='none';$('pCond').hidden=t==='none';
+  $('pApply').hidden=t==='none'||!$('fCond').value.trim();
+  $('fN').parentElement.hidden=t==='second'||t==='pct';
+  const L={nxm:['Llevás','Pagás'],second:['','% de descuento en la 2da'],pct:['','% de descuento'],qty:['Llevando (mín.)','Precio c/u ($)']}[t]||['',''];
+  $('lN').textContent=L[0];$('lM').textContent=L[1];
+}
+function update(){
+  promoUI();
+  const it=readForm();
+  $('qQ').textContent=it.unit==='kg'?'¿Cuántos kilos llevás?':'¿Cuántas unidades llevás?';
+  $('fQty').step=it.unit==='kg'?'0.05':'1';
+  const c=calc(it);
+  $('cList').textContent=fmt(c.list);$('cSave').textContent='− '+fmt(c.save);$('cPay').textContent=fmt(c.pay);
+  $('cSaveRow').hidden=c.save<0.005;
+  let h=nextHint(it);const fv=favs.find(f=>f.max&&keyOf(f.name)===keyOf(it.name));
+  if(fv&&it.price&&it.qty){const u=c.pay/(+it.qty||1);h=(u<=fv.max?`Favorito: ${fmt(u)} c/u, está por debajo de tu precio de ${fmt(fv.max)}.`:`Favorito: ${fmt(u)} c/u, más caro que tu precio de ${fmt(fv.max)}.`)+(h?' '+h:'')}
+  $('hint').hidden=!h;$('hint').textContent=h;
+}
+function fill(it){
+  $('fName').value=it.name||'';$('fPrice').value=it.price||'';$('fUnit').value=it.unit||'u';$('fQty').value=it.qty??1;
+  const p=it.promo||{type:'none'};$('fPromo').value=p.type||'none';$('fN').value=p.n||'';$('fM').value=p.m||'';$('fCond').value=p.cond||'';$('fApply').checked=p.apply!==false;
+  update();
+}
+function openSheet(it,title){
+  $('shT').textContent=title;$('save').textContent=editId?'Guardar cambios':'Agregar al changuito';
+  fill(it||{qty:1});$('sheet').hidden=false;
+}
+function closeSheet(){scanBlob=null;scanEan='';scanTok++;$('ofBox').hidden=true;$('sheet').hidden=true;$('phBox').hidden=true;editId=null;if(abort){abort.abort();abort=null}$('file').value=''}
+['fName','fPrice','fUnit','fPromo','fN','fM','fCond','fApply','fQty'].forEach(i=>$(i).addEventListener('input',update));
+$('fUnit').addEventListener('change',()=>{if($('fUnit').value==='u')$('fQty').value=Math.max(1,Math.round(+$('fQty').value||1));update()});
+const stepQ=d=>{const k=$('fUnit').value==='kg';let v=(+$('fQty').value||0)+d*(k?0.1:1);v=Math.max(k?0.05:1,r2(v));$('fQty').value=v;update()};
+$('qMinus').onclick=()=>stepQ(-1);$('qPlus').onclick=()=>stepQ(1);
+$('cancel').onclick=closeSheet;
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+$('save').onclick=()=>{
+  const it=readForm();
+  if(!it.price){$('fPrice').focus();return}
+  if(!it.qty){$('fQty').focus();return}
+  if(it.promo.type==='none')it.promo={type:'none'};
+  if(editId){const i=st.items.findIndex(x=>x.id===editId);if(i>-1)st.items[i]={...it,id:editId,photo:st.items[i].photo}}
+  else{const nid=Date.now().toString(36);const n={...it,id:nid};if(scanEan)n.ean=scanEan;if(scanBlob){n.photo=true;idb.put('fotos',nid,scanBlob).catch(()=>{n.photo=false;persist();render()})}st.items.unshift(n)}
+  persist();render();closeSheet();
+};
+let askRes=null;
+function askConfirm(title,detail,yes){return new Promise(res=>{askRes=res;$('askT').textContent=title;$('askD').textContent=detail||'';$('askYes').textContent=yes||'Sí, quitar';$('ask').hidden=false;$('askNo').focus()})}
+const askDone=v=>{$('ask').hidden=true;if(askRes){const r=askRes;askRes=null;r(v)}};
+$('askNo').onclick=()=>askDone(false);$('askYes').onclick=()=>askDone(true);
+$('ask').addEventListener('click',e=>{if(e.target.id==='ask')askDone(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ask').hidden)askDone(false)});
+$('list').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const id=b.dataset.e||b.dataset.m||b.dataset.p||b.dataset.d||b.dataset.f;const it=st.items.find(x=>x.id===id);if(!it)return;
+  if(b.dataset.f){showItemPhoto(id,`${it.name||'Producto'} · góndola ${fmt(it.price)}`);return}
+  if(b.dataset.e){editId=id;openSheet(it,'Editar producto');return}
+  const s=it.unit==='kg'?0.1:1;
+  const nm=it.name||'este producto';
+  if(b.dataset.d||(b.dataset.m&&r2(+it.qty-s)<=0)){
+    if(!(await askConfirm(`¿Quitar ${nm} del changuito?`,`Se va a borrar de tu compra (${fmt(calc(it).pay)}).`)))return;
+    st.items=st.items.filter(x=>x.id!==id);dropPhoto(id);persist();render();return;
+  }
+  if(b.dataset.p)it.qty=r2(+it.qty+s);
+  if(b.dataset.m)it.qty=r2(+it.qty-s);
+  persist();render();
+});
+$('clear').onclick=async()=>{if(!(await askConfirm('¿Vaciar el changuito?',`Se borran los ${st.items.length} productos de esta compra.`,'Sí, vaciar')))return;st.items=[];st.super='';st.suc=null;idb.clear('fotos').catch(()=>{});persist();render();renderSup()};
+$('budget').addEventListener('input',()=>{st.budget=$('budget').value;persist();render()});
+$('manBtn').onclick=()=>{editId=null;openSheet({qty:1},'Cargar producto')};
+
+/* ---------- fotos ---------- */
+async function shrink(file,w){
+  if(window.createImageBitmap){
+    try{
+      const bm=await createImageBitmap(file,{resizeWidth:w,resizeQuality:'medium',imageOrientation:'from-image'});
+      const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;
+      c.getContext('2d').drawImage(bm,0,0);bm.close&&bm.close();
+      const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));c.width=c.height=0;
+      if(b)return b;
+    }catch(e){}
+  }
+  return new Promise((res,rej)=>{const img=new Image();const u=URL.createObjectURL(file);
+    img.onload=()=>{const k=Math.min(1,w/img.width);const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);img.src='';c.toBlob(b=>{c.width=c.height=0;b?res(b):rej(new Error('img'))},'image/jpeg',0.82)};
+    img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};img.src=u});
+}
+const knownNames=()=>{const m=new Map();hist.forEach(h=>(h.items||[]).forEach(i=>{if(i.name)m.set(keyOf(i.name),i.name)}));return[...m.values()]};
+const PROMPT=names=>`Sos un asistente que lee fotos de productos y carteles de precio de supermercados argentinos (góndola, flejes, carteles de oferta).
+Extraé del producto principal de la foto:
+- nombre: marca, producto y tamaño/peso, breve (ej. "Leche La Serenísima 1 L").${names.length?`
+  Si el producto es el mismo que uno de esta lista de productos que la persona ya compró, usá EXACTAMENTE ese nombre: ${JSON.stringify(names.slice(-250))}`:''}
+- precio: precio por unidad SIN promo, como número (los carteles argentinos usan punto para miles y coma para decimales: "$ 1.899,50" es 1899.5). Si el cartel muestra precio regular y precio oferta sin condición de cantidad, usá el precio oferta.
+- unidad: "kg" si se vende por peso (precio por kilo, fiambrería, verdulería), si no "u".
+- promo.tipo: "none" | "nxm" (llevá N pagá M, ej. 2x1 -> n=2,m=1; 3x2 -> n=3,m=2) | "second" (2da unidad con descuento: "2da al 70%" -> m=70, es el % de DESCUENTO) | "pct" (X% de descuento en todas -> m=X) | "qty" (llevando N o más, precio especial por unidad -> n=N, m=precio).
+- promo.cond: condición si la hay (tarjeta, banco, app, día, tope de unidades), texto corto; "" si no hay.
+- nota: aclaración breve si algo no se lee bien; "" si todo está claro.
+Si no se ve un precio, poné precio 0.
+- codigo: si se ven los números del código de barras (EAN/UPC) del producto, solo los dígitos; si no, "".
+Respondé SOLO con JSON: {"nombre":"","precio":0,"unidad":"u","promo":{"tipo":"none","n":0,"m":0,"cond":""},"codigo":"","nota":""}`;
+
+const CAMK='chg-cam-open';
+function pick(id,gallery){if(window.N&&N.native){N.pickPhoto(id,gallery);return}const el=$(id);if(gallery)el.removeAttribute('capture');else el.setAttribute('capture','environment');
+  if(!gallery){try{localStorage.setItem(CAMK,String(Date.now()))}catch(e){}}el.click();}
+const camDone=()=>{try{localStorage.removeItem(CAMK)}catch(e){}};
+document.addEventListener('change',e=>{if(e.target&&e.target.type==='file')camDone()},true);
+window.addEventListener('focus',()=>setTimeout(camDone,4000));
+(()=>{let t=0;try{t=+localStorage.getItem(CAMK)||0;localStorage.removeItem(CAMK)}catch(e){}
+  if(t&&Date.now()-t<10*60e3){const w=$('memWarn');w.hidden=false;w.textContent='Parece que el teléfono se quedó sin memoria al abrir la cámara y la app se cerró. Tu compra quedó guardada. Para evitarlo, sacá la foto con la cámara del teléfono y después tocá "elegí una foto de la galería".'}})();
+$('camBtn').onclick=()=>pick('file',false);$('galBtn').onclick=()=>pick('file',true);
+$('file').addEventListener('change',async()=>{
+  const f=$('file').files[0];if(!f)return;
+  editId=null;openSheet({qty:1},'Producto escaneado');
+  $('phBox').hidden=false;
+  if(prevUrl){URL.revokeObjectURL(prevUrl);prevUrl=null}
+  $('phImg').removeAttribute('src');
+  $('status').innerHTML='<span class="spin"></span>Preparando la foto…';
+  let blob;
+  try{blob=await shrink(f,900)}catch(e){$('status').textContent='No pude abrir la foto. Probá de nuevo o cargalo a mano.';return}
+  finally{$('file').value=''}
+  scanBlob=blob;prevUrl=URL.createObjectURL(blob);$('phImg').src=prevUrl;
+  const tok=++scanTok;scanEan='';
+  const bcP=decodeBarcode(blob).then(c=>String(c||'').replace(/\D/g,'')).catch(()=>'');
+  let shelf=null;
+  const ofP=(async()=>{const c=await bcP;if(eanOk(c))await showOficial(c,tok,()=>shelf)})();
+  if(!sample){$('status').textContent='No puedo leer la foto. Completá los datos a mano.';return}
+  $('status').innerHTML='<span class="spin"></span>Leyendo precio y promo…';
+  try{
+    abort=new AbortController();
+    const r=await sample.json(PROMPT(knownNames()),{images:[blob],signal:abort.signal,modelTier:'default'});
+    abort=null;if($('sheet').hidden||tok!==scanTok)return;
+    const p=r&&r.promo||{};
+    const tipo=['none','nxm','second','pct','qty'].includes(p.tipo)?p.tipo:'none';
+    shelf=+r.precio||0;
+    fill({name:String(r.nombre||''),price:+r.precio||'',unit:r.unidad==='kg'?'kg':'u',qty:1,promo:{type:tipo,n:+p.n||0,m:+p.m||0,cond:String(p.cond||''),apply:true}});
+    $('status').textContent=(+r.precio?'Listo. Revisá los datos y decime la cantidad.':'No encontré el precio en el cartel, cargalo a mano.')+(r.nota?' '+String(r.nota):'');
+    $('fQty').focus();$('fQty').select();
+    const c1=await bcP;const c2=String(r.codigo||'').replace(/\D/g,'');
+    if(!eanOk(c1)&&eanOk(c2))await showOficial(c2,tok,()=>shelf);
+    else{await ofP;if(tok===scanTok&&ofRef)renderOficial(tok,shelf)}
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    $('status').textContent=e&&e.code==='rate_limited'?'Muchas consultas seguidas. Esperá un momento o cargalo a mano.':'No pude leer la foto. Completá los datos a mano o probá otra foto.';
+  }
+  await ofP;
+  if(tok===scanTok&&!scanEan&&$('ofBox').hidden){$('ofBox').hidden=false;$('ofBox').innerHTML='No se ve el código de barras en la foto, así que no pude buscar el precio oficial. Si querés compararlo, sacá otra foto donde entre el código.'}
+});
+async function showOficial(code,tok,getShelf){
+  if(tok!==scanTok)return;scanEan=code;
+  if(!(window.N&&N.precioDe))return;
+  $('ofBox').hidden=false;$('ofBox').innerHTML='<span class="spin"></span>Buscando el precio oficial…';
+  let d;try{d=await pqData(code)}catch(e){d=null}
+  if(tok!==scanTok)return;
+  ofRef=d;
+  if(d&&!$('fName').value&&d.name){$('fName').value=d.name;update()}
+  renderOficial(tok,getShelf());
+}
+function renderOficial(tok,shelf){
+  if(tok!==scanTok)return;const d=ofRef,b=$('ofBox');b.hidden=false;
+  if(!d||!d.items.length){b.innerHTML=`Código ${esc(scanEan)}: no está en los precios oficiales de ${esc(provTxt())}.`+(N.preciosInfo&&!N.preciosInfo()[N.preciosProvs()[0]]?' Todavía no bajaste los precios: andá a Historial y tocá Actualizar precios.':'');return}
+  const h=d.here,ch=d.cheapest;let t='';
+  if(h){t+=`Precio oficial en ${esc(supName(h))}: <b>${esc(fmt(h.precio))}</b>`+(h.promos.length?` · ${d.pt(h)}`:'');
+    if(shelf&&Math.abs(shelf-h.precio)>=1)t+=`<br><span class="${shelf>h.precio?'bad':'ok'}">El cartel dice ${esc(fmt(shelf))}: ${shelf>h.precio?'más caro':'más barato'} que lo informado (${esc(fmt(Math.abs(shelf-h.precio)))} de diferencia).</span>${shelf>h.precio?' Guardá la foto por si tenés que reclamar.':''}`;
+    else if(shelf)t+=`<br><span class="ok">Coincide con el cartel.</span>`;
+    if(ch&&ch!==h&&ch.b<h.b-0.5)t+=`<br>Más barato en ${esc(supName(ch))}${ch.loc?' ('+esc(ch.loc)+')':''}: <b>${esc(fmt(ch.b))}</b>`;
+  }else{t+=`${st.super?esc(st.super)+' no lo informa. ':''}Más barato informado: ${esc(supName(ch))}${ch.loc?' ('+esc(ch.loc)+')':''} <b>${esc(fmt(ch.b))}</b>`+(ch.promos.length?` (precio de lista ${esc(fmt(ch.precio))})`:'')}
+  if(!$('fPrice').value&&(h||ch)){$('fPrice').value=(h||ch).precio;update()}
+  t+=`<br><button type="button" id="ofAll">Ver todos los precios</button>`;
+  b.innerHTML=t;
+  $('ofAll').onclick=()=>pqShow(scanEan,true);
+}
+
+/* ---------- fin de compra + ticket ---------- */
+let tkBlobs=[],tkUrls=[],review=null,tkAbort=null;
+function resetTicket(){tkUrls.forEach(u=>URL.revokeObjectURL(u));tkBlobs=[];tkUrls=[];review=null;$('thumbs').innerHTML='';$('tkStatus').textContent='';$('tkCheck').disabled=true;$('tkCamT').textContent='Foto del ticket';$('tkStep').hidden=false;$('tkRes').hidden=true}
+$('finBtn').onclick=()=>{
+  const {P}=render();
+  $('finSum').textContent=`${st.items.length} productos · esperás pagar ${fmt(P)}`;
+  $('fFecha').value=today();
+  if(st.super)$('fSuper').value=st.super;else if(!$('fSuper').value&&hist.length)$('fSuper').value=[...hist].sort((a,b)=>b.ts-a.ts)[0].super||'';
+  resetTicket();$('fin').hidden=false;
+};
+$('finCancel').onclick=()=>{if(tkAbort){tkAbort.abort();tkAbort=null}$('fin').hidden=true};
+$('tkCam').onclick=()=>pick('tkFile',false);$('tkGal').onclick=()=>pick('tkFile',true);
+$('tkFile').addEventListener('change',async()=>{
+  const f=$('tkFile').files[0];if(!f)return;
+  $('tkStatus').innerHTML='<span class="spin"></span>Preparando la foto…';
+  try{const b=await shrink(f,1200);tkBlobs.push(b);const u=URL.createObjectURL(b);tkUrls.push(u);
+    const im=document.createElement('img');im.src=u;im.alt='Parte '+tkBlobs.length+' del ticket';$('thumbs').appendChild(im);
+    $('tkStatus').textContent=tkBlobs.length===1?'Si el ticket sigue, sacá otra foto. Si no, tocá Revisar ticket.':`${tkBlobs.length} fotos del ticket.`;
+    $('tkCamT').textContent='Agregar otra parte';$('tkCheck').disabled=false;
+  }catch(e){$('tkStatus').textContent='No pude abrir la foto. Probá de nuevo.'}
+  finally{$('tkFile').value=''}
+});
+const TPROMPT=cart=>`Sos un auditor de tickets de supermercado argentino. Te paso foto(s) de UN ticket (si son varias, son partes del mismo ticket en orden, puede haber renglones repetidos donde se superponen: no los cuentes dos veces) y la lista de lo que la persona cargó en su changuito con lo que esperaba pagar por cada producto después de las promos.
+Changuito: ${JSON.stringify(cart)}
+Qué hacer:
+1. Leé cada producto del ticket con su importe. Los descuentos suelen aparecer como renglones negativos aparte (ej. "DTO 2X1", "PROMO", "AHORRO", "-1.234,00") debajo del producto o agrupados al final: asignalos al producto correspondiente y calculá el importe NETO cobrado por ese producto.
+2. Emparejá cada producto del ticket con un ítem del changuito por nombre aproximado (los tickets abrevian mucho).
+3. Números argentinos: "1.234,56" = 1234.56.
+Respondé SOLO JSON:
+{"supermercado":"","fecha":"AAAA-MM-DD o vacío","total_ticket":0,"lineas":[{"id":"id del ítem del changuito, o vacío si no está","texto":"cómo figura en el ticket","cobrado":0,"estado":"ok|de_mas|de_menos|falta_en_ticket|no_cargado","detalle":"explicación corta si no es ok (ej. no aplicaron el 2x1, cobraron 3 en vez de 2, precio distinto a la góndola)"}],"descuentos_sin_asignar":0,"nota":""}
+- Una línea por cada ítem del changuito (si no aparece en el ticket: estado "falta_en_ticket", cobrado 0) y una por cada producto del ticket que no está en el changuito (estado "no_cargado", id vacío).
+- descuentos_sin_asignar: suma (positiva) de descuentos generales que no podés asignar a un producto (ej. descuento por tarjeta sobre el total).
+- nota: qué partes no se leen bien, si las hay; si no, vacío.`;
+$('tkCheck').onclick=async()=>{
+  if(!tkBlobs.length)return;
+  if(!sample){$('tkStatus').textContent='No puedo leer fotos en esta vista. Podés guardar la compra sin revisar.';return}
+  const cart=st.items.map(it=>({id:it.id,nombre:it.name,cantidad:+it.qty,unidad:it.unit==='kg'?'kg':'unidad',precio_unitario:+it.price,promo:promoTxt(it.promo)||'ninguna',esperado:calc(it).pay}));
+  $('tkCheck').disabled=true;$('tkStatus').innerHTML='<span class="spin"></span>Leyendo el ticket y comparando… puede tardar un minuto.';
+  try{
+    tkAbort=new AbortController();
+    const r=await sample.json(TPROMPT(cart),{images:tkBlobs,signal:tkAbort.signal,modelTier:'complex'});
+    tkAbort=null;if($('fin').hidden)return;
+    showReview(r);
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    $('tkCheck').disabled=false;
+    $('tkStatus').textContent=e&&e.code==='rate_limited'?'Muchas consultas seguidas. Esperá un momento y probá de nuevo.':'No pude leer el ticket. Probá con fotos más nítidas y derechas, con buena luz.';
+  }
+};
+function showReview(r){
+  const byId=new Map(st.items.map(it=>[it.id,it]));
+  const lineas=(Array.isArray(r&&r.lineas)?r.lineas:[]).map(l=>{
+    const it=byId.get(String(l.id||''));const cobrado=r2(l.cobrado);
+    let estado=['ok','de_mas','de_menos','falta_en_ticket','no_cargado'].includes(l.estado)?l.estado:'ok';
+    const esperado=it?calc(it).pay:0;
+    if(it&&estado!=='falta_en_ticket'){const d=cobrado-esperado;estado=d>2?'de_mas':d<-2?'de_menos':'ok'}
+    if(!it&&estado!=='no_cargado')estado='no_cargado';
+    return{id:it?it.id:'',nombre:it?it.name:'',texto:String(l.texto||''),cobrado,esperado:r2(esperado),estado,detalle:String(l.detalle||'')};
+  });
+  st.items.forEach(it=>{if(!lineas.some(l=>l.id===it.id))lineas.push({id:it.id,nombre:it.name,texto:'',cobrado:0,esperado:calc(it).pay,estado:'falta_en_ticket',detalle:'No lo encontré en el ticket'})});
+  const reclamo=r2(lineas.filter(l=>l.estado==='de_mas').reduce((a,l)=>a+l.cobrado-l.esperado,0));
+  const esperadoTot=r2(st.items.reduce((a,it)=>a+calc(it).pay,0));
+  const totalTicket=r2(r&&r.total_ticket);
+  review={total_ticket:totalTicket,total_esperado:esperadoTot,reclamo,descuentos_generales:r2(r&&r.descuentos_sin_asignar),lineas,nota:String(r&&r.nota||'')};
+  if(r&&r.supermercado&&!$('fSuper').value.trim())$('fSuper').value=String(r.supermercado);
+  if(r&&/^\d{4}-\d{2}-\d{2}$/.test(r.fecha||''))$('fFecha').value=r.fecha;
+  const v=$('verdict');v.className='verdict'+(reclamo>0?' bad2':'');
+  v.innerHTML=reclamo>0?`<b>Tenés ${esc(fmt(reclamo))} para reclamar</b><span>${lineas.filter(l=>l.estado==='de_mas').length} producto(s) cobrados de más.</span>`:`<b>Todo bien cobrado</b><span>Los descuentos coinciden con lo que calculamos.</span>`;
+  v.innerHTML+=`<span style="display:block;margin-top:6px">Ticket: ${esc(fmt(totalTicket))} · Esperado: ${esc(fmt(esperadoTot))}${review.descuentos_generales?` · Desc. generales: ${esc(fmt(review.descuentos_generales))}`:''}</span>`;
+  const lab={ok:'OK',de_mas:'De más',de_menos:'De menos',falta_en_ticket:'No figura',no_cargado:'No cargado'};
+  const ord={de_mas:0,falta_en_ticket:1,no_cargado:2,de_menos:3,ok:4};
+  $('rl').innerHTML=[...lineas].sort((a,b)=>ord[a.estado]-ord[b.estado]).map(l=>`<li><span>${esc(l.nombre||l.texto)}</span><span class="st ${l.estado}">${lab[l.estado]}</span><span class="x">${l.estado==='no_cargado'?`Cobrado ${esc(fmt(l.cobrado))}. No lo cargaste: ¿lo llevaste?`:l.estado==='falta_en_ticket'?`Esperabas ${esc(fmt(l.esperado))}. ¿Lo pasaron por caja?`:`Cobrado ${esc(fmt(l.cobrado))} · esperado ${esc(fmt(l.esperado))}${l.estado==='de_mas'?' · diferencia '+esc(fmt(l.cobrado-l.esperado)):''}`}${l.detalle&&l.estado!=='ok'?' · '+esc(l.detalle):''}${l.texto&&l.nombre?` · ticket: "${esc(l.texto)}"`:''}</span>${(l.estado==='de_mas'||l.estado==='de_menos')&&byId.get(l.id)&&byId.get(l.id).photo?`<button class="phbtn" data-rf="${esc(l.id)}">Ver foto de góndola</button>`:''}</li>`).join('');
+  const bad=lineas.filter(l=>l.estado==='de_mas');
+  $('claimBox').hidden=!bad.length;
+  $('claimTxt').textContent=bad.length?`Hola, revisando el ticket encontré diferencias con los precios y promos de góndola:\n`+bad.map(l=>{const it=byId.get(l.id);return`- ${l.nombre}: ${it?promoTxt(it.promo)||fmt(it.price)+' c/u':''}. Me cobraron ${fmt(l.cobrado)} y corresponde ${fmt(l.esperado)} (diferencia ${fmt(l.cobrado-l.esperado)}).${it&&it.photo?' Tengo foto del precio en góndola.':''}`}).join('\n')+`\nTotal a reintegrar: ${fmt(reclamo)}.`:'';
+  $('tkNote').textContent=(review.nota?review.nota+' ':'')+'Revisá los casos marcados con el ticket en la mano antes de reclamar: la lectura de la foto puede fallar.';
+  $('tkStep').hidden=true;$('tkRes').hidden=false;
+}
+$('copyClaim').onclick=async()=>{try{await navigator.clipboard.writeText($('claimTxt').textContent);$('copyClaim').textContent='Copiado'}catch(e){$('copyClaim').textContent='No se pudo copiar, mantené apretado el texto'}setTimeout(()=>$('copyClaim').textContent='Copiar texto del reclamo',2500)};
+$('tkRedo').onclick=resetTicket;
+$('rl').addEventListener('click',e=>{const b=e.target.closest('[data-rf]');if(!b)return;const it=st.items.find(x=>x.id===b.dataset.rf);const l=review&&review.lineas.find(x=>x.id===b.dataset.rf);showItemPhoto(b.dataset.rf,`${it?it.name:''} · góndola ${it?fmt(it.price)+(promoTxt(it.promo)?' · '+promoTxt(it.promo):''):''}${l?' · cobrado '+fmt(l.cobrado):''}`)});
+$('vClose').onclick=()=>{$('viewer').hidden=true;if(vUrl){URL.revokeObjectURL(vUrl);vUrl=null}};
+$('viewer').addEventListener('click',e=>{if(e.target.id==='viewer')$('vClose').click()});
+$('tkSkip').onclick=()=>savePurchase(null);
+$('tkSave').onclick=()=>savePurchase(review);
+
+const safeName=t=>String(t).replace(/[^\p{L}\p{N} ._-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,120);
+async function writeDoc(doc){if(!db)throw new Error('sin db');await db.doc(P.compras()+'/'+doc.id).set(doc)}
+async function savePurchase(rv){
+  const items=st.items.map(it=>{const c=calc(it);return{name:it.name||'Producto',key:keyOf(it.name),price:r2(it.price),unit:it.unit==='kg'?'kg':'u',qty:+it.qty,promo:promoTxt(it.promo),lista:r2(c.list),paga:c.pay}});
+  const lista=r2(items.reduce((a,i)=>a+i.lista,0)),total=r2(items.reduce((a,i)=>a+i.paga,0));
+  const id=Date.now().toString(36);
+  const fecha=$('fFecha').value||today(),sup=$('fSuper').value.trim();
+  const doc={id,fecha,ts:Date.now(),super:sup,items,lista,total,ahorro:r2(lista-total),ticket:rv};
+  $('tkSave').disabled=$('tkSkip').disabled=true;
+  if(rv){
+    const withPh=new Set(st.items.filter(i=>i.photo).map(i=>i.id));
+    for(const l of rv.lineas){
+      if(!(l.estado==='de_mas'||l.estado==='de_menos')||!withPh.has(l.id))continue;
+      let b=null;try{b=await idb.get('fotos',l.id)}catch(e){}
+      if(!b)continue;
+    }
+  }
+  try{await writeDoc(doc)}catch(e){pending.push(doc);savePending()}
+  $('tkSave').disabled=$('tkSkip').disabled=false;
+  if(!hist.some(h=>h.id===id))hist.push(doc);
+  st.items=[];st.super='';st.suc=null;idb.clear('fotos').catch(()=>{});persist();resetTicket();$('fin').hidden=true;render();renderSup();
+  location.hash='historial';
+  syncOneDrive();
+}
+async function flushPending(){
+  if(!db||!pending.length)return;
+  const left=[];for(const d of pending){try{await writeDoc(d)}catch(e){left.push(d)}}
+  pending=left;savePending();render();
+}
+
+/* ---------- historial ---------- */
+const allPurchases=()=>{const m=new Map();hist.forEach(h=>m.set(h.id,h));pending.forEach(p=>m.set(p.id,{...p,_pend:true}));return[...m.values()].sort((a,b)=>(b.fecha+b.ts).localeCompare(a.fecha+a.ts))};
+const paid=h=>h.ticket&&h.ticket.total_ticket?h.ticket.total_ticket:h.total;
+const fdate=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short',year:'numeric'})};
+let delArm={};
+function renderHist(){
+  renderSync();
+  const all=allPurchases();
+  $('hSub').textContent=!histLoaded&&db?'Cargando tus compras…':all.length?`${all.length} compra${all.length>1?'s':''} guardada${all.length>1?'s':''}.`:(db?'Todavía no guardaste ninguna compra. Al terminar una, tocá "Terminar compra y revisar ticket".':'No pude abrir la base de datos del teléfono. Cerrá y volvé a abrir la app.');
+  $('hList').innerHTML=all.map(h=>{
+    const t=h.ticket;const badge=h._pend?'<span class="bad b-mut">sin subir</span>':!t?'<span class="bad b-mut">sin ticket</span>':t.reclamo>0?`<span class="bad b-red">reclamo ${esc(fmt(t.reclamo))}</span>`:'<span class="bad b-ok">ticket OK</span>';
+    const rows=(h.items||[]).map(i=>`<tr><td>${esc(i.name)}<br><span style="color:var(--mut)">${i.unit==='kg'?esc(i.qty)+' kg':esc(i.qty)+' u.'} × ${esc(fmt(i.price))}${i.promo?' · '+esc(i.promo):''}</span></td><td>${esc(fmt(i.paga))}</td></tr>`).join('');
+    const bad=t?(t.lineas||[]).filter(l=>l.estado==='de_mas'||l.estado==='de_menos').map(l=>`<tr><td style="color:${l.estado==='de_mas'?'var(--red)':'var(--mut)'}">Cobrado de ${l.estado==='de_mas'?'más':'menos'}: ${esc(l.nombre||l.texto)}<br>góndola ${esc(fmt(l.esperado))} · cobrado ${esc(fmt(l.cobrado))}${l.foto?`<img class="hph" src="/_blob/${encodeURIComponent(l.foto)}" alt="Foto de góndola" data-cap="${esc((l.nombre||'')+' · góndola '+fmt(l.esperado)+' · cobrado '+fmt(l.cobrado))}">`:''}</td><td style="color:${l.estado==='de_mas'?'var(--red)':'var(--mut)'}">${esc(fmt(l.cobrado-l.esperado))}</td></tr>`).join(''):'';
+    return`<li><details><summary><span class="nm">${esc(h.super||'Supermercado')}${badge}</span><span class="pr">${esc(fmt(paid(h)))}</span><span class="dt">${esc(fdate(h.fecha))} · ${(h.items||[]).length} productos</span><span class="dt" style="text-align:end">${h.ahorro>0?'ahorro '+esc(fmt(h.ahorro)):''}</span></summary><div class="det"><table>${rows}${bad}<tr><td><b>Total calculado</b></td><td><b>${esc(fmt(h.total))}</b></td></tr>${t&&t.total_ticket?`<tr><td><b>Total del ticket</b></td><td><b>${esc(fmt(t.total_ticket))}</b></td></tr>`:''}</table><div class="row-acts" style="margin-top:10px"><button data-del="${esc(h.id)}">${delArm[h.id]?'¿Seguro? Tocá de nuevo':'Borrar compra'}</button></div></div></details></li>`}).join('');
+}
+$('hList').addEventListener('click',async e=>{
+  const im=e.target.closest('img.hph');if(im){showPhoto(im.src,im.dataset.cap);return}
+  const b=e.target.closest('button[data-del]');if(!b)return;const id=b.dataset.del;
+  if(!delArm[id]){delArm[id]=Date.now();b.textContent='¿Seguro? Tocá de nuevo';setTimeout(()=>{delete delArm[id]},3000);return}
+  delete delArm[id];
+  pending=pending.filter(p=>p.id!==id);savePending();
+  hist=hist.filter(h=>h.id!==id);
+  try{if(db)await db.doc(P.compras()+'/'+id).delete()}catch(err){}
+  renderHist();render();syncOneDrive();
+});
+
+/* ---------- estadísticas ---------- */
+const mLabel=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('es-AR',{month:'short',year:'2-digit'})};
+const mIdx=k=>{const[y,m]=k.split('-').map(Number);return y*12+m-1};
+function computeStats(all){
+  /* gasto por mes */
+  const months={};all.forEach(h=>{const k=String(h.fecha).slice(0,7);const o=months[k]||(months[k]={g:0,a:0,n:0});o.g+=paid(h);o.a+=h.ahorro||0;o.n++});
+  const mk=Object.keys(months).sort().slice(-12);const mx=Math.max(...mk.map(k=>months[k].g+months[k].a),1);
+  /* inflación personal */
+  const obs={};all.forEach(h=>(h.items||[]).forEach(i=>{if(!i.key||!(i.price>0))return;(obs[i.key]=obs[i.key]||[]).push({f:String(h.fecha),p:+i.price,n:i.name})}));
+  const inf={};
+  Object.values(obs).forEach(arr=>{arr.sort((a,b)=>a.f.localeCompare(b.f));for(let j=1;j<arr.length;j++){const cur=arr[j];const mc=cur.f.slice(0,7);let prev=null;for(let k=j-1;k>=0;k--){if(arr[k].f.slice(0,7)<mc){prev=arr[k];break}}if(!prev)continue;const gap=Math.max(1,mIdx(mc)-mIdx(prev.f.slice(0,7)));const lr=Math.log(cur.p/prev.p);if(!isFinite(lr))continue;const o=inf[mc]||(inf[mc]={s:0,g:0,n:0,keys:new Set()});if(o.keys.has(cur.n))continue;o.keys.add(cur.n);o.s+=lr;o.g+=gap;o.n++}});
+  const ik=Object.keys(inf).sort();let acc=1,pk=Object.keys(months).sort()[0];const irows=ik.map(k=>{const v=Math.exp(inf[k].s/inf[k].g)-1;acc*=Math.pow(1+v,Math.max(1,mIdx(k)-mIdx(pk)));pk=k;return{k,v,n:inf[k].n,acc:acc-1}});
+  const accum=acc-1;const lastInf=irows.length?irows[irows.length-1]:null;
+  const imx=Math.max(...irows.map(r=>Math.abs(r.v)),0.01);
+  /* productos */
+  const prods=Object.values(obs).filter(a=>a.length>1&&a[0].f.slice(0,7)!==a[a.length-1].f.slice(0,7)).map(a=>{const f=a[0],l=a[a.length-1];return{n:l.n,f,l,v:l.p/f.p-1}}).sort((a,b)=>b.v-a.v);
+  /* supers */
+  const sup={};all.forEach(h=>{const s=h.super||'Sin nombre';sup[s]=(sup[s]||0)+paid(h)});
+  const sk=Object.keys(sup).sort((a,b)=>sup[b]-sup[a]);const smx=Math.max(...sk.map(s=>sup[s]),1);
+  const totG=all.reduce((a,h)=>a+paid(h),0),totA=all.reduce((a,h)=>a+(h.ahorro||0),0),totR=all.reduce((a,h)=>a+(h.ticket&&h.ticket.reclamo||0),0);
+  return{months,mk,mx,irows,ik,accum,lastInf,imx,prods,sup,sk,smx,totG,totA,totR,obs};
+}
+function renderStats(){
+  const all=allPurchases().slice().reverse();
+  renderSync();
+  if(!all.length){$('sBody').innerHTML=`<p class="empty">${!histLoaded&&db?'Cargando…':'Cuando guardes tu primera compra, acá vas a ver cuánto gastás por mes y cómo suben los precios de lo que comprás.'}</p>`;return}
+  const{months,mk,mx,irows,ik,accum,lastInf,imx,prods,sup,sk,smx,totG,totA,totR}=computeStats(all);
+  const thisM=today().slice(0,7);
+  $('sSub').textContent=`Desde ${fdate(all[0].fecha)} · ${all.length} compras`;
+  $('sBody').innerHTML=`<div class="kpis">
+    <div class="kpi hot"><small>Tu inflación ${lastInf?'en '+esc(mLabel(lastInf.k)):'mensual'}</small><b>${lastInf?esc(pct(lastInf.v)):'—'}</b></div>
+    <div class="kpi"><small>Acumulada desde ${irows.length?esc(mLabel(ik[0])):'el inicio'}</small><b>${irows.length?esc(pct(accum)):'—'}</b></div>
+    <div class="kpi"><small>Gastado este mes</small><b>${esc(fmt(months[thisM]?months[thisM].g:0))}</b></div>
+    <div class="kpi"><small>Ahorrado en promos</small><b>${esc(fmt(totA))}</b></div>
+    ${totR>0?`<div class="kpi"><small>Detectado para reclamar</small><b style="color:var(--red)">${esc(fmt(totR))}</b></div>`:''}
+  </div>
+  <h3 class="t">Gasto por mes</h3>
+  <div class="bars">${mk.map(k=>{const o=months[k];return`<div class="bar"><span>${esc(mLabel(k))}</span><span class="tr"><i style="width:${o.g/mx*100}%"></i><i class="s" style="width:${o.a/mx*100}%"></i></span><b>${esc(fmt(o.g))}</b></div>`}).join('')}</div>
+  <p class="leg"><i style="background:light-dark(#151515,#e9e9e9);margin-left:0"></i>Gastado<i style="background:var(--tag)"></i>Ahorrado en promos</p>
+  <h3 class="t">Tu inflación mes a mes</h3>
+  ${irows.length?`<div class="bars">${irows.slice(-12).map(r=>`<div class="bar"><span>${esc(mLabel(r.k))}</span><span class="tr"><i class="${r.v>=0?'up':'dn'}" style="width:${Math.abs(r.v)/imx*100}%"></i></span><b>${esc(pct(r.v))}</b></div>`).join('')}</div><p class="note">Compara el precio de góndola (sin promo) de cada producto contra la última vez que lo compraste en un mes anterior. Si pasaron varios meses entre compras, se reparte como promedio mensual. Cuantos más productos repetidos, más confiable. Último mes: ${lastInf.n} producto${lastInf.n>1?'s':''} comparado${lastInf.n>1?'s':''}.</p>`:`<p class="note">Necesito que compres el mismo producto en dos meses distintos para empezar a medir. Usá siempre el mismo nombre (la app te lo sugiere al escanear).</p>`}
+  ${prods.length?`<h3 class="t">Cuánto subió cada producto</h3><ul class="pl">${prods.slice(0,40).map(p=>`<li><span class="nm">${esc(p.n)}</span><span class="v ${p.v>0.001?'up':p.v<-0.001?'dn':''}">${esc(pct(p.v))}</span><span class="dt">${esc(fmt(p.f.p))} (${esc(mLabel(p.f.f.slice(0,7)))}) → ${esc(fmt(p.l.p))} (${esc(mLabel(p.l.f.slice(0,7)))})</span></li>`).join('')}</ul>`:''}
+  <h3 class="t">Dónde comprás</h3>
+  <div class="bars">${sk.map(s=>`<div class="bar" style="grid-template-columns:minmax(0,110px) minmax(0,1fr) auto"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s)}</span><span class="tr"><i style="width:${sup[s]/smx*100}%"></i></span><b>${esc(fmt(sup[s]))}</b></div>`).join('')}</div>
+  <p class="note">Total gastado en todas tus compras: ${esc(fmt(totG))}.</p>`;
+}
+
+/* ---------- Excel ---------- */
+const DKEY='chg-dirty',TKEY='chg-last';
+let snapOk=false,downloads=null;
+const getLS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const setLS=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+function syncOneDrive(){}
+const RMK='chg-recordatorio';
+function sepaTxt(){if(!(window.N&&N.native))return'';const m=N.preciosInfo();const pv=N.preciosProvs();const f=pv.map(p=>m[p]).filter(Boolean).sort()[0];
+  return '<span class="dt" style="flex-basis:100%"><b>Precios oficiales (SEPA)</b>: '+(N.preciosConfigurado()?(f?'actualizados al '+esc(fdate(f)):'todavía no descargados'):'se activan al compilar en GitHub')+'</span><label class="chk" style="margin:0"><input type="checkbox" data-prov="salta" '+(pv.includes('salta')?'checked':'')+'> Salta</label><label class="chk" style="margin:0"><input type="checkbox" data-prov="tucuman" '+(pv.includes('tucuman')?'checked':'')+'> Tucumán</label><button type="button" data-sepa>Actualizar precios</button><span class="dt" id="sepaSt" style="flex-basis:100%"></span>'}
+function renderSync(){const rem=getLS(RMK)!=='0';document.querySelectorAll('.odbox').forEach(b=>{b.hidden=!downloads;b.className='odbox';b.innerHTML='<span>Exportá tus compras y estadísticas a Excel, o guardá una copia de seguridad.</span><button type="button" data-xls>Exportar Excel</button>'+(window.N&&N.native?'<button type="button" data-bkp>Copia de seguridad</button><button type="button" data-rst>Restaurar copia</button><label class="chk" style="margin:0;flex-basis:100%"><input type="checkbox" data-rem '+(rem?'checked':'')+'> Recordarme buscar ofertas todos los días a las 8:30</label><span class="dt" style="flex-basis:100%">'+(N.geminiReady()?'Lectura de tickets y carteles: con Gemini.':'Lectura de tickets y carteles: sin IA (falta configurar Gemini).')+'</span>'+sepaTxt():'')})}
+document.addEventListener('click',async e=>{
+  if(e.target.closest('[data-bkp]')){try{await N.exportBackup()}catch(err){}}
+  if(e.target.closest('[data-rst]')){$('rstFile').click()}
+  if(e.target.closest('[data-sepa]'))syncSepa(true);
+});
+document.addEventListener('change',async e=>{
+  if(e.target.matches&&e.target.matches('[data-prov]')){const v=[...document.querySelectorAll('[data-prov]:checked')].map(x=>x.dataset.prov).filter((x,i,a)=>a.indexOf(x)===i);N.setPreciosProvs(v);syncSepa(false)}
+  if(e.target.matches&&e.target.matches('[data-rem]')){const on=e.target.checked;setLS(RMK,on?'1':'0');const ok=await N.dailyReminder(on);if(on&&!ok){e.target.checked=false;setLS(RMK,'0')}}
+});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-xls]');if(!b||!downloads)return;b.disabled=true;b.textContent='Preparando…';
+  try{await loadXLSX();const b64=buildWorkbook(allPurchases().slice().reverse());const bin=atob(b64),u8=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u8[k]=bin.charCodeAt(k);
+    await downloads.save({filename:'Mis compras.xlsx',data:new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});b.textContent='Descargado'}
+  catch(err){b.textContent='No se pudo descargar'}setTimeout(()=>{b.disabled=false;b.textContent='Descargar Excel'},2500)});
+let xlsxP=null;
+const loadXLSX=()=>xlsxP||(xlsxP=new Promise((res,rej)=>{if(window.XLSX)return res();const sc=document.createElement('script');sc.src='xlsx.full.min.js';sc.onload=res;sc.onerror=()=>{xlsxP=null;rej(new Error('xlsx'))};document.head.appendChild(sc)}));
+const toDate=s=>{const[y,m,d]=String(s||'').split('-').map(Number);return y?(Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5:''};
+function mkSheet(head,rows,fm){
+  const ws=XLSX.utils.aoa_to_sheet([head,...rows],{cellDates:true});
+  const Z={m:'"$" #,##0.00',p:'0.0%',d:'dd/mm/yyyy'};
+  rows.forEach((r,i)=>fm.forEach((f,j)=>{if(!f)return;const c=ws[XLSX.utils.encode_cell({r:i+1,c:j})];if(c&&c.t!=='s')c.z=Z[f]}));
+  ws['!cols']=head.map((h,j)=>({wch:Math.min(42,Math.max(h.length+2,...rows.map((r,i)=>fm[j]==='d'?12:String(r[j]??'').length+2)))}));
+  ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(rows.length,1),c:head.length-1}})};
+  return ws;
+}
+function buildWorkbook(all){
+  const S=computeStats(all);const wb=XLSX.utils.book_new();
+  const lab={ok:'OK',de_mas:'Cobrado de más',de_menos:'Cobrado de menos',falta_en_ticket:'No figura en el ticket',no_cargado:'Cobrado sin cargar'};
+  XLSX.utils.book_append_sheet(wb,mkSheet(['Fecha','Supermercado','Productos','Total sin promos','Ahorro en promos','Total calculado','Total del ticket','Ticket revisado','A reclamar'],
+    all.map(h=>[toDate(h.fecha),h.super||'',(h.items||[]).length,h.lista,h.ahorro,h.total,h.ticket&&h.ticket.total_ticket||'',h.ticket?(h.ticket.reclamo>0?'Con diferencias':'OK'):'No',h.ticket?h.ticket.reclamo||0:'']),
+    ['d','','','m','m','m','m','','m']),'Compras');
+  const pr=[],rc=[];
+  all.forEach(h=>{
+    const ls=(h.ticket&&h.ticket.lineas)||[];const L=new Map(ls.filter(l=>l.nombre).map(l=>[l.nombre,l]));
+    (h.items||[]).forEach(i=>{const l=L.get(i.name);pr.push([toDate(h.fecha),h.super||'',i.name,i.qty,i.unit==='kg'?'kg':'u',i.price,i.promo||'',i.lista,i.paga,l?l.cobrado:'',l?lab[l.estado]||'':''])});
+    ls.filter(l=>l.estado==='no_cargado').forEach(l=>pr.push([toDate(h.fecha),h.super||'',l.texto,'','','','','','',l.cobrado,lab.no_cargado]));
+    ls.filter(l=>l.estado==='de_mas'||l.estado==='de_menos').forEach(l=>rc.push([toDate(h.fecha),h.super||'',l.nombre||l.texto,l.estado==='de_mas'?'Cobrado de más':'Cobrado de menos',l.esperado,l.cobrado,r2(l.cobrado-l.esperado),l.detalle||'',l.fotoArchivo||'']));
+  });
+  XLSX.utils.book_append_sheet(wb,mkSheet(['Fecha','Supermercado','Producto','Cantidad','Unidad','Precio unitario','Promo','Importe sin promo','Importe calculado','Cobrado en ticket','Estado en ticket'],pr,['d','','','','','m','','m','m','m','']),'Productos');
+  const inf=new Map(S.irows.map(r=>[r.k,r]));
+  let la='';const mrows=Object.keys(S.months).sort().map(k=>{const o=S.months[k],r=inf.get(k);if(r)la=r.acc;return[mLabel(k),o.n,r2(o.g),r2(o.a),r?r.v:'',la,r?r.n:'']});
+  XLSX.utils.book_append_sheet(wb,mkSheet(['Mes','Compras','Gastado','Ahorrado en promos','Inflación personal','Inflación acumulada','Productos comparados'],mrows,['','','m','m','p','p','']),'Mensual');
+  const prow=Object.values(S.obs).map(a=>{const x=[...a].sort((u,v)=>u.f.localeCompare(v.f)),f=x[0],l=x[x.length-1];const dif=f.f.slice(0,7)!==l.f.slice(0,7);return[l.n,l.p,toDate(l.f),x.length>1?f.p:'',x.length>1?toDate(f.f):'',dif?l.p/f.p-1:'',x.length]}).sort((u,v)=>String(u[0]).localeCompare(String(v[0]),'es'));
+  XLSX.utils.book_append_sheet(wb,mkSheet(['Producto','Último precio','Fecha','Primer precio','Fecha','Variación','Veces comprado'],prow,['','m','d','m','d','p','']),'Precios');
+  XLSX.utils.book_append_sheet(wb,mkSheet(['Fecha','Supermercado','Producto','Tipo','Precio esperado','Cobrado','Diferencia','Detalle','Foto de respaldo'],rc,['d','','','','m','m','m','','']),'Diferencias');
+  if(profile){const mr=(profile.tags||[]).map(t=>{const i=tagInfo(t);return[i.g,i.l]});if(profile.tarjetas)mr.push(['Detalle de tarjetas',profile.tarjetas]);if(profile.sueldo)mr.push(['Plan sueldo en',profile.sueldo]);if(profile.otros)mr.push(['Otras suscripciones',profile.otros]);
+    XLSX.utils.book_append_sheet(wb,mkSheet(['Tipo','Medio de pago o suscripción'],mr,['','']),'Mis medios de pago')}
+  return XLSX.write(wb,{type:'base64',bookType:'xlsx',compression:true});
+}
+
+/* ---------- promos y medios de pago ---------- */
+const MEDIOS=[
+ {g:'Billeteras y tarjetas del súper',o:[['modo','MODO (pagar con QR)'],['cencopay-credito','CencoPay crédito / Tarjeta Cencosud'],['cencopay-cuenta','CencoPay Cuenta'],['mercadopago','Mercado Pago'],['cuentadni','Cuenta DNI'],['amex','American Express']]},
+ {g:'Naranja X',o:[['naranjax-inicial','Plan Inicial'],['naranjax-turbo','Plan Turbo'],['naranjax-epico','Plan Épico']]},
+ {g:'Bancos donde tenés tarjeta',o:[['macro','Macro'],['nacion','Nación'],['santander','Santander'],['galicia','Galicia'],['bbva','BBVA'],['supervielle','Supervielle'],['icbc','ICBC'],['credicoop','Credicoop'],['patagonia','Patagonia'],['hipotecario','Hipotecario'],['comafi','Comafi'],['masventas','Masventas'],['ciudad','Ciudad'],['provincia','Provincia']]},
+ {g:'Suscripciones y clubes',o:[['jumbo-mas','Jumbo Más (Jumbo+)'],['jumbo-prime','Jumbo Prime'],['club-el-tribuno','Club El Tribuno'],['club-la-gaceta','Club La Gaceta'],['clarin-365','Clarín 365']]},
+ {g:'Tu situación',o:[['jubilado','Jubilado o pensionado'],['plan-sueldo','Cobro el sueldo en un banco']]}];
+const DIAS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const PFKEY='changuito-perfil';
+try{const x=JSON.parse(localStorage.getItem(PFKEY));if(x&&Array.isArray(x.tags))profile=x}catch(e){}
+const sessionLater=()=>{try{return sessionStorage.getItem('pf-later')==='1'}catch(e){return false}};
+const tagInfo=t=>{for(const g of MEDIOS)for(const[k,l]of g.o)if(k===t)return{g:g.g,l};return{g:'Otro',l:t}};
+function openPf(){
+  $('pfGroups').innerHTML=MEDIOS.map(g=>`<div class="pg"><h4>${g.g}</h4><div class="chips">${g.o.map(([t,l])=>`<label><input type="checkbox" value="${t}">${l}</label>`).join('')}</div></div>`).join('');
+  const tg=new Set(profile?profile.tags:[]);
+  $('pfGroups').querySelectorAll('input').forEach(i=>{i.checked=tg.has(i.value)});
+  $('pfCards').value=profile&&profile.tarjetas||'';$('pfSueldo').value=profile&&profile.sueldo||'';$('pfOtros').value=profile&&profile.otros||'';
+  $('pfSueldoBox').hidden=!tg.has('plan-sueldo');$('pfStatus').textContent='';$('perfil').hidden=false;
+}
+$('pfGroups').addEventListener('change',()=>{const c=$('pfGroups').querySelector('input[value="plan-sueldo"]');$('pfSueldoBox').hidden=!(c&&c.checked)});
+$('pfCancel').onclick=()=>{$('perfil').hidden=true;pfAsked=true;try{sessionStorage.setItem('pf-later','1')}catch(e){}renderPromos()};
+$('pfSave').onclick=async()=>{
+  const tags=[...$('pfGroups').querySelectorAll('input:checked')].map(i=>i.value);
+  profile={tags,tarjetas:$('pfCards').value.trim(),sueldo:$('pfSueldo').value.trim(),otros:$('pfOtros').value.trim(),lugares:(profile&&profile.lugares)||{},ts:Date.now()};
+  try{localStorage.setItem(PFKEY,JSON.stringify(profile))}catch(e){}
+  $('perfil').hidden=true;renderPromos();
+  try{if(db)await db.doc(P.perfil()).set(profile)}catch(e){}
+  syncOneDrive();
+};
+document.addEventListener('click',e=>{if(e.target.closest('[data-perfil]'))openPf()});
+const hasP=(p,tg)=>[].concat(p.tag||[]).some(t=>tg.has(t));
+function estimate(p,P){if(!P||!(p.pct>0))return 0;if(p.min&&P<p.min)return 0;let v=P*p.pct/100;if(p.tope)v=Math.min(v,p.tope);return v}
+function promoLi(p,mine,P){
+  const e=mine?estimate(p,P):0;
+  return`<li class="${mine?'':'no'}"><span><b>${esc(p.medio)}</b> · ${esc(p.tipo||'')}${p.tope?` · tope ${esc(fmt(p.tope))} ${esc(p.topeTxt||'')}`:' · sin tope'}</span><b class="pc">${esc(p.etiqueta||p.pct+'%')}</b><span class="c">${esc(p.canal||'')}${p.min?` · compra mínima ${esc(fmt(p.min))}`:''}${p.cond?' · '+esc(p.cond):''}${mine?'':` · necesitás: ${esc([].concat(p.tag||[]).map(t=>tagInfo(t).l).join(' o '))}`}${e?` · con tu compra actual: −${esc(fmt(e))}`:''}</span></li>`;
+}
+const knownSupers=()=>{const c={};allPurchases().forEach(h=>{const n=(h.super||'').trim();if(n)c[n]=(c[n]||0)+1});const l=Object.keys(c).sort((a,b)=>c[b]-c[a]);['Jumbo','Carrefour','Coto','Día','ChangoMás','Disco','Vea','La Anónima','Libertad'].forEach(x=>{if(!l.some(y=>y.toLowerCase()===x.toLowerCase()))l.push(x)});return l.slice(0,8)};
+let supEdit=false,geoMsg='',geoPos=null;
+const distM=(a,b)=>{const t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lon-a.lon)*t;const x=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*6371e3*Math.asin(Math.sqrt(x))};
+const getPos=()=>window.N&&N.native?N.getPos():new Promise((res,rej)=>{try{if(!navigator.geolocation)return rej({code:9});navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}),rej,{enableHighAccuracy:true,timeout:15000,maximumAge:60000})}catch(e){rej({code:9})}});
+async function storeProfile(){if(!profile)return;try{localStorage.setItem(PFKEY,JSON.stringify(profile))}catch(e){}try{if(db)await db.doc(P.perfil()).set(profile)}catch(e){}}
+function learnPlace(name){if(!geoPos||Date.now()-geoPos.t>15*60e3||!name)return;if(!profile)profile={tags:[],ts:Date.now()};profile.lugares=Object.assign({},profile.lugares||{},{[name]:{lat:+geoPos.lat.toFixed(5),lon:+geoPos.lon.toFixed(5)}});profile.ts=Date.now();geoMsg='Listo: la próxima vez lo reconozco solo.';storeProfile()}
+async function detectSup(manual){
+  geoMsg='Buscando tu ubicación…';renderSup();
+  try{geoPos=await getPos()}catch(e){
+    geoMsg=e&&e.code===1?'No me diste permiso para usar tu ubicación. Activalo en Ajustes del teléfono, Aplicaciones, Changuito, Permisos.':'No pude obtener tu ubicación. Revisá que el GPS esté prendido o elegí el súper con un toque.';
+    if(manual)renderSup();else{geoMsg='';}return}
+  const L=(profile&&profile.lugares)||{};let best=null;for(const n in L){const d=distM(geoPos,L[n]);if(d<350&&(!best||d<best.d))best={n,d}}
+  if(best){st.super=best.n;supEdit=false;geoMsg='';persist();renderSup();renderPromos();return}
+  nearbyList=[];
+  if(window.N&&N.native){try{const sc=(await N.sucursalesCerca(geoPos)).slice(0,6);
+    if(sc[0]&&sc[0].d<150&&(!sc[1]||sc[1].d-sc[0].d>30)){st.super=supName(sc[0]);st.suc={prov:sc[0].prov,si:sc[0].si};supEdit=false;geoMsg='';learnPlace(st.super);persist();renderSup();renderPromos();return}
+    nearbyList=sc.filter(x=>x.d<600).map(x=>({name:supName(x),d:x.d,suc:{prov:x.prov,si:x.si}}));}catch(e){}}
+  if(window.N&&N.native&&!nearbyList.length){try{geoMsg='Buscando supermercados cerca…';renderSup();nearbyList=(await N.nearby(geoPos)).slice(0,6);
+    if(nearbyList[0]&&nearbyList[0].d<90&&(!nearbyList[1]||nearbyList[1].d-nearbyList[0].d>40)){st.super=nearbyList[0].name;supEdit=false;geoMsg='';learnPlace(st.super);persist();renderSup();renderPromos();return}}catch(e){nearbyList=[]}}
+  geoMsg=nearbyList.length?'Estos son los supermercados más cercanos. Tocá en el que estás y lo recuerdo para la próxima.':'No reconozco este lugar todavía. Elegí en qué súper estás y lo recuerdo para la próxima.';supEdit=true;renderSup();
+}
+let nearbyList=[];
+const supName=x=>[x.cadena,x.nombre&&!String(x.cadena||'').toLowerCase().includes(String(x.nombre).toLowerCase())?x.nombre:''].filter(Boolean).join(' ')||x.loc||'Supermercado';
+(async()=>{try{if(window.N&&N.native){if(!st.super&&!st.items.length)setTimeout(()=>detectSup(false),900);return}const q=await navigator.permissions.query({name:'geolocation'});if(q.state==='granted'&&!st.super&&!st.items.length)setTimeout(()=>detectSup(false),800)}catch(e){}})();
+function renderSup(){
+  const box=$('supBox');if(!box)return;
+  if(st.super&&!supEdit){box.innerHTML=`<div class="supcur"><span>Comprando en <b>${esc(st.super)}</b></span><button class="lnk" data-supchg>Cambiar</button></div>`;return}
+  const L=(profile&&profile.lugares)||{};const ks=[...nearbyList.map(x=>x.name),...Object.keys(L),...knownSupers()].filter((v,i,a)=>a.indexOf(v)===i).slice(0,12);
+  box.innerHTML=`<p>¿En qué supermercado estás?</p><div class="supchips"><button data-geo style="background:var(--tag);color:#151515">Usar mi ubicación</button>${ks.map(n=>`<button data-sup="${esc(n)}" aria-pressed="${st.super===n}">${esc(n)}</button>`).join('')}<button data-supotro>Otro…</button></div><p class="status" id="geoSt" style="font-weight:400;margin:8px 0 0">${esc(geoMsg)}</p>`;
+}
+$('supBox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.supchg!==undefined){supEdit=true;renderSup();return}
+  if(b.dataset.supotro!==undefined){box2();return}
+  if(b.dataset.geo!==undefined){detectSup(true);return}
+  if(b.dataset.sup){st.super=b.dataset.sup;const nb=nearbyList.find(x=>x.name===st.super);st.suc=nb&&nb.suc||null;supEdit=false;learnPlace(st.super);persist();renderSup();renderPromos()}});
+function box2(){$('supBox').innerHTML=`<form class="supcur" id="supForm"><input id="supIn" placeholder="Nombre del supermercado" style="flex:1"><button class="lnk" type="submit">Listo</button></form>`;$('supIn').focus();
+  $('supForm').addEventListener('submit',ev=>{ev.preventDefault();const v=$('supIn').value.trim();if(v){st.super=v;supEdit=false;learnPlace(v);persist()}renderSup();renderPromos()})}
+const isJumbo=()=>!st.super||/jumbo/i.test(st.super);
+const supKey=n=>keyOf(n).replace(/\s+/g,'-').slice(0,60)||'super';
+const DLET=['D','L','M','X','J','V','S'];
+function promoSet(){
+  const k=st.super?supKey(st.super):'';const hoyS=today();
+  const mine=((k&&myPromos[k]&&myPromos[k].promos)||[]).map((p,i)=>({...p,_i:i,_own:1}));
+  const base=(st.super&&/jumbo/i.test(st.super)&&promoDoc&&promoDoc.promos)||[];
+  return{k,all:[...base,...mine].filter(p=>Array.isArray(p.dias)&&(!p.hasta||p.hasta>=hoyS)),base,mine};
+}
+function renderPromos(P){
+  const box=$('promoCard');if(!box)return;
+  if(P==null)P=st.items.reduce((a,it)=>a+calc(it).pay,0);
+  if(!st.super){box.innerHTML='';return}
+  const open=!st.items.length;
+  if(!profile){
+    box.innerHTML=`<details ${open?'open':''}><summary>Promos de hoy en ${esc(st.super)}<small>Falta un dato</small></summary><p style="margin:10px 0 0">Para decirte qué descuentos podés usar, contame qué tarjetas, billeteras y suscripciones tenés.</p><button class="pbtn" data-perfil>Cargar mis tarjetas y suscripciones</button></details>`;
+    if(open&&profileLoaded&&!pfAsked&&!sessionLater()&&$('sheet').hidden&&$('fin').hidden){pfAsked=true;openPf()}
+    return;
+  }
+  const {all,base,mine:own}=promoSet();
+  const tools=`<div class="g2" style="margin-top:10px"><button class="pbtn" style="margin:0" data-pfoto>Foto del cartel de promos</button><button class="pbtn" style="margin:0;background:var(--card);color:inherit" data-padd>Agregar a mano</button></div><button class="lnk" data-pgal>Subir la foto del cartel desde la galería</button>`;
+  if(!all.length){
+    box.innerHTML=`<details ${open?'open':''}><summary>Promos de ${esc(st.super)}<small>Sin cargar</small></summary><p style="margin:10px 0 0">Todavía no tengo las promos de este súper. Sacale una foto al cartel de promociones bancarias (suele estar en la entrada o en las cajas) y las cargo, o agregalas a mano. Quedan guardadas para la próxima vez.</p>${tools}<button class="lnk" data-perfil>Editar mis tarjetas y suscripciones</button></details>`;return;
+  }
+  const tg=new Set(profile.tags||[]);const d=new Date().getDay();const hoyS=today();
+  const hoyP=all.filter(p=>p.dias.includes(d));
+  const mine=hoyP.filter(p=>hasP(p,tg)).sort((a,b)=>(b.pct||0)-(a.pct||0)),other=hoyP.filter(p=>!hasP(p,tg)).sort((a,b)=>(b.pct||0)-(a.pct||0));
+  const best=mine.map(p=>[p,estimate(p,P)]).sort((a,b)=>b[1]-a[1])[0];
+  const ev=(base.length&&promoDoc&&promoDoc.eventos||[]).filter(e=>(!e.desde||e.desde<=hoyS)&&(!e.hasta||e.hasta>=hoyS));
+  const week=[1,2,3,4,5,6,0].map(k=>{const m=all.filter(p=>p.dias.includes(k)&&hasP(p,tg));return`<div class="${k===d?'hoy':''}"><span>${DIAS[k]}</span><span>${m.length?m.map(p=>esc(p.medio)+' '+esc(p.etiqueta||p.pct+'%')).join(' · '):'—'}</span></div>`}).join('');
+  const subs=base.length?(promoDoc.suscripciones||[]).map(x=>`<li class="${hasP(x,tg)?'':'no'}"><span><b>${esc(x.nombre)}</b>${hasP(x,tg)?' · la tenés':x.costo?' · '+esc(x.costo):''}</span><span></span><span class="c">${esc(x.beneficio||'')}</span></li>`).join(''):'';
+  const li=(p,m)=>promoLi(p,m,P).replace(/<\/li>$/,p._own?`<button class="lnk" style="grid-column:1/-1;justify-self:start;min-height:30px" data-pdel="${p._i}">Quitar esta promo</button></li>`:'</li>');
+  box.innerHTML=`<details ${open?'open':''}><summary>${DIAS[d]}: promos para vos en ${esc(st.super)}<small>${mine.length?mine.length+(mine.length>1?' promos':' promo'):'ninguna hoy'}</small></summary>
+  ${best&&best[1]>0?`<div class="est">Pagando con ${esc(best[0].medio)} hoy te ahorrás ${esc(fmt(best[1]))} en esta compra.</div>`:''}
+  ${ev.map(e=>`<div class="est" style="background:var(--card);color:inherit">${esc(e.titulo)}${e.cond?' · '+esc(e.cond):''}</div>`).join('')}
+  <ul class="pl2">${mine.map(p=>li(p,true)).join('')||'<li><span>Hoy no hay descuentos con tus tarjetas y suscripciones.</span><span></span></li>'}</ul>
+  ${other.length?`<h4>Hoy también hay (no tenés el medio de pago)</h4><ul class="pl2">${other.map(p=>li(p,false)).join('')}</ul>`:''}
+  <h4>Tu semana</h4><div class="wk">${week}</div>
+  ${subs?`<h4>Suscripciones</h4><ul class="pl2">${subs}</ul>`:''}
+  ${own.length?`<h4>Promos que cargaste para este súper</h4><ul class="pl2">${own.map(p=>li(p,hasP(p,tg))).join('')}</ul>`:''}
+  <p class="pmeta">${base.length?`Promos de Jumbo actualizadas el ${esc(fdate(promoDoc.actualizado||hoyS))}. `:''}${own.length&&myPromos[supKey(st.super)].actualizado?`Las tuyas, cargadas el ${esc(fdate(myPromos[supKey(st.super)].actualizado))}. `:''}Confirmá en caja antes de pagar: las promos cambian.</p>
+  ${tools}<button class="lnk" data-perfil>Editar mis tarjetas y suscripciones</button></details>`;
+}
+/* cargar promos propias */
+let draftPromos=[];
+async function saveMyPromos(list){const k=supKey(st.super);const doc={super:st.super,actualizado:today(),promos:list};myPromos[k]=doc;renderPromos();try{if(db&&uid)await db.doc(P.promos()+'/'+k).set(doc)}catch(e){}}
+function openPromoSheet(mode){
+  $('psT').textContent=mode==='foto'?'Promos del cartel':'Agregar una promo';
+  $('psForm').hidden=mode==='foto';$('psList').hidden=mode!=='foto';$('psStatus').textContent='';
+  if(mode!=='foto'){$('psDias').innerHTML=[1,2,3,4,5,6,0].map(k=>`<label><input type="checkbox" value="${k}">${DIAS[k]}</label>`).join('');
+    $('psTag').innerHTML=MEDIOS.map(g=>`<optgroup label="${g.g}">${g.o.map(([t,l])=>`<option value="${t}">${l}</option>`).join('')}</optgroup>`).join('')+'<option value="otro">Otro</option>';
+    ['psMedio','psPct','psTope','psMin','psCond'].forEach(i=>$(i).value='')}
+  $('promoSheet').hidden=false;
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-pfoto]'))pick('psFile',false);
+  if(e.target.closest('[data-pgal]'))pick('psFile',true);
+  if(e.target.closest('[data-padd]'))openPromoSheet('mano');
+  const del=e.target.closest('[data-pdel]');
+  if(del){e.preventDefault();const k=supKey(st.super);const l=((myPromos[k]&&myPromos[k].promos)||[]).slice();const i=+del.dataset.pdel;const pr=l[i];
+    askConfirm(`¿Quitar la promo de ${pr?pr.medio:''}?`,'Se borra de las promos que cargaste para este súper.').then(ok=>{if(ok){l.splice(i,1);saveMyPromos(l)}})}
+});
+const TAGS=MEDIOS.flatMap(g=>g.o.map(o=>o[0]));
+const PPROMPT=sup=>`Leé esta foto de un cartel, folleto o pantalla de promociones de un supermercado argentino (${sup}). Devolvé cada promoción bancaria, de billetera virtual, de club de beneficios o de jubilados que se vea.
+Para cada una: días de la semana en que vale (0=domingo, 1=lunes ... 6=sábado; "todos los días" = [0,1,2,3,4,5,6]), medio de pago (banco, tarjeta o billetera), porcentaje de descuento, tipo ("Descuento en caja" o "Reintegro"), tope de reintegro (número) y su período ("por día", "por semana", "por mes", "por compra"), compra mínima, canal ("Solo en sucursal", "Sucursal y online", "Solo online") y condiciones cortas (ej. "solo con débito", "plan sueldo", "solo perfumería"), y fecha de fin si figura.
+tag: elegí el que corresponda de esta lista, o "otro": ${JSON.stringify(TAGS)}. Si la promo es de un banco pagando con MODO, usá el tag del banco.
+Números argentinos: "$10.000" = 10000. Si un dato no figura, dejalo en 0 o vacío.
+Respondé SOLO JSON: {"promos":[{"dias":[],"medio":"","tag":"","pct":0,"tipo":"","tope":0,"topeTxt":"","min":0,"canal":"","cond":"","hasta":"AAAA-MM-DD o vacío"}],"nota":""}`;
+function cleanPromo(x){const o={dias:(Array.isArray(x.dias)?x.dias:[]).map(Number).filter(n=>n>=0&&n<=6),medio:String(x.medio||'').slice(0,60),tag:TAGS.includes(x.tag)?x.tag:'otro',pct:+x.pct||0,tipo:String(x.tipo||'Descuento')};
+  if(+x.tope>0){o.tope=+x.tope;o.topeTxt=String(x.topeTxt||'')}if(+x.min>0)o.min=+x.min;if(x.canal)o.canal=String(x.canal);if(x.cond)o.cond=String(x.cond).slice(0,200);if(/^\d{4}-\d{2}-\d{2}$/.test(x.hasta||''))o.hasta=x.hasta;return o}
+$('psFile').addEventListener('change',async()=>{const f=$('psFile').files[0];$('psFile').value='';if(!f)return;
+  openPromoSheet('foto');$('psList').innerHTML='';$('psStatus').innerHTML='<span class="spin"></span>Leyendo las promos del cartel…';$('psSave').disabled=true;
+  if(!sample){$('psStatus').textContent='No puedo leer fotos en esta vista. Cargá las promos a mano.';return}
+  try{const b=await shrink(f,1300);const r=await sample.json(PPROMPT(st.super),{images:[b],modelTier:'complex'});
+    draftPromos=(Array.isArray(r&&r.promos)?r.promos:[]).map(cleanPromo).filter(p=>p.dias.length&&(p.pct>0));
+    if(!draftPromos.length){$('psStatus').textContent='No encontré promos en la foto. Probá con otra más cerca y derecha, o cargalas a mano.';return}
+    $('psList').innerHTML=draftPromos.map((p,i)=>`<label class="chk" style="align-items:flex-start"><input type="checkbox" checked data-pi="${i}"><span><b>${esc(p.medio)} ${esc(p.pct)}%</b> · ${p.dias.map(k=>DLET[k]).join(' ')} · ${esc(p.tipo)}${p.tope?' · tope '+esc(fmt(p.tope))+' '+esc(p.topeTxt||''):''}${p.cond?'<br><span class="dt">'+esc(p.cond)+'</span>':''}</span></label>`).join('');
+    $('psStatus').textContent=`Encontré ${draftPromos.length}. Destildá las que no correspondan y guardá.${r&&r.nota?' '+String(r.nota):''}`;$('psSave').disabled=false;
+  }catch(e){$('psStatus').textContent='No pude leer el cartel. Probá de nuevo o cargalas a mano.'}});
+$('psCancel').onclick=()=>{$('promoSheet').hidden=true};
+$('psSave').onclick=()=>{const k=supKey(st.super);const cur=((myPromos[k]&&myPromos[k].promos)||[]).slice();
+  if(!$('psForm').hidden){const dias=[...$('psDias').querySelectorAll('input:checked')].map(i=>+i.value);const pct=+$('psPct').value;
+    if(!dias.length||!pct||!$('psMedio').value.trim()){$('psStatus').textContent='Completá los días, el medio de pago y el porcentaje.';return}
+    cur.push(cleanPromo({dias,medio:$('psMedio').value.trim(),tag:$('psTag').value,pct,tipo:$('psTipo').value,tope:$('psTope').value,topeTxt:$('psTopeTxt').value,min:$('psMin').value,cond:$('psCond').value.trim()}));}
+  else{$('psList').querySelectorAll('input[data-pi]:checked').forEach(c=>cur.push(draftPromos[+c.dataset.pi]))}
+  saveMyPromos(cur);$('promoSheet').hidden=true;};
+
+/* ---------- favoritos ---------- */
+const FKEY='chg-favs';
+try{const x=JSON.parse(localStorage.getItem(FKEY));if(Array.isArray(x))favs=x}catch(e){}
+function efectivo(o){
+  const p=+o.precio||0;if(!p)return null;
+  if(+o.precioFinal>0){const ll=+o.lleva||1;return{unit:+o.precioFinal,lleva:ll,total:+o.precioFinal*ll}}
+  const t=String(o.promo||'').toLowerCase();let m;
+  if((m=t.match(/llev\S*\s*(\d+)\D{0,12}pag\S*\s*(\d+)/))||(m=t.match(/(\d+)\s*x\s*(\d+)/))){const n=+m[1],k=+m[2];if(n>k&&k>0)return{unit:p*k/n,lleva:n,total:p*k}}
+  if((m=t.match(/(?:2|seg)\w*\s*(?:unidad\s*)?al\s*(\d+(?:[.,]\d+)?)\s*%/))){const d=parseFloat(m[1].replace(',','.'));if(d>0&&d<=100){const tot=p+p*(1-d/100);return{unit:tot/2,lleva:2,total:tot}}}
+  if((m=t.match(/(\d+(?:[.,]\d+)?)\s*%\s*(?:off|de desc|dto|desc)/))&&!(+o.precioAntes>p)){const d=parseFloat(m[1].replace(',','.'));if(d>0&&d<100)return{unit:p*(1-d/100),lleva:1,total:p*(1-d/100)}}
+  return null;
+}
+const efTxt=o=>{const e=efectivo(o);if(!e||Math.abs(e.unit-(+o.precio||0))<0.5)return'';return e.lleva>1?`<br><b>Con la oferta: ${esc(fmt(e.unit))} c/u</b> llevando ${e.lleva} (pagás ${esc(fmt(e.total))} por las ${e.lleva})`:`<br><b>Con la oferta: ${esc(fmt(e.unit))}</b>`};
+const ofertaDe=f=>ofertas&&Array.isArray(ofertas.items)?ofertas.items.filter(o=>{if(o.favId!==f.id)return false;if(!f.max)return true;const e=efectivo(o);return (e?e.unit:+o.precio)<=f.max}):[];
+const OFK='chg-ofertas';try{const x=JSON.parse(localStorage.getItem(OFK));if(x&&x.items)ofertas=x}catch(e){}
+let favBusy=false;
+async function buscarOfertas(manual){
+  if(favBusy||!(window.N&&N.native)){if(manual&&!(window.N&&N.native))$('favNowSt').textContent='La búsqueda de ofertas funciona en la app instalada.';return}
+  if(!favs.length){if(manual)$('favNowSt').textContent='Primero agregá algún favorito.';return}
+  favBusy=true;$('favNow').disabled=true;
+  try{const r=await N.searchOffers(favs,(i,n)=>{$('favNowSt').innerHTML=`<span class="spin"></span>Buscando ofertas… ${i} de ${n}`});
+    try{if(N.precioDe)for(const f of favs){if(!f.ean)continue;const pr=await N.precioDe(f.ean);const by={};
+      for(const x of pr.items){if(!x.promos.length)continue;const b=Math.min(...x.promos.map(q=>q.precio));if(!by[x.cadena]||b<by[x.cadena].b)by[x.cadena]=Object.assign({b},x)}
+      Object.values(by).forEach(x=>{const pm=x.promos.reduce((a,q)=>q.precio<a.precio?q:a,x.promos[0]);r.items.push({favId:f.id,super:supName(x)+(x.loc?' ('+x.loc+')':''),producto:pr.desc,precio:x.precio,promo:pm.leyenda,precioFinal:pm.precio,lleva:1})})}
+      r.nota=(r.nota||'')+' También revisé los precios oficiales de tu provincia.'}catch(e){}
+    ofertas=r;try{localStorage.setItem(OFK,JSON.stringify(r))}catch(e){}
+    const hits=favs.filter(f=>ofertaDe(f).length);
+    $('favNowSt').textContent=hits.length?`Encontré ${hits.length} favorito${hits.length>1?'s':''} en oferta.`:'Hoy no encontré tus favoritos en oferta.';
+    if(hits.length&&!manual)N.notify('Ofertas de tus favoritos',hits.map(f=>{const o=ofertaDe(f)[0];const e=efectivo(o);return `${f.name}: ${o.super} ${fmt(e?e.unit:o.precio)}`}).join(' · ').slice(0,180));
+    renderFavs();
+  }catch(e){$('favNowSt').textContent='No pude buscar ofertas. Revisá la conexión a internet.'}
+  favBusy=false;$('favNow').disabled=false;
+}
+$('favNow').onclick=()=>buscarOfertas(true);
+const autoOfertas=()=>{if(ofertas&&ofertas.fecha===today())return;if(favs.length)buscarOfertas(false)};
+if(window.N&&N.native){setTimeout(autoOfertas,4000);N.onResume(()=>setTimeout(autoOfertas,1500))}
+async function saveFavs(){try{localStorage.setItem(FKEY,JSON.stringify(favs))}catch(e){}try{if(db&&uid)await db.doc(P.favs()).set({items:favs,ts:Date.now()})}catch(e){$('favMeta').textContent='No pude guardar en tu cuenta; quedó en este teléfono.'}}
+let favDelArm={};
+function renderFavs(){
+  const n=favs.filter(f=>ofertaDe(f).length).length;
+  $('favTab').textContent=n?`Favoritos (${n})`:'Favoritos';
+  if($('v-favoritos').hidden)return;
+  $('favList').innerHTML=favs.length?favs.map(f=>{const os=ofertaDe(f);return`<li><span><b class="nm">${esc(f.name)}</b><br><span class="dt">${f.ean?'Código '+esc(f.ean)+' · ':''}${f.max?'Te conviene por debajo de '+esc(fmt(f.max)):'Sin precio de referencia'}${f.nota?' · '+esc(f.nota):''}</span></span><button data-fdel="${esc(f.id)}">${favDelArm[f.id]?'¿Seguro?':'Quitar'}</button>${os.length?os.map(o=>`<div class="of"><b>${esc(o.super||'')}: ${esc(o.precio?fmt(o.precio):'')}</b>${o.precioAntes?` (antes ${esc(fmt(o.precioAntes))})`:''}${o.promo?' · '+esc(o.promo):''}${efTxt(o)}${o.producto&&o.producto!==f.name?'<br>'+esc(o.producto):''}${o.hasta?'<br>Hasta '+esc(fdate(o.hasta)):''}${/^https:\/\//.test(o.link||'')?`<br><a href="${esc(o.link)}" target="_blank" rel="noopener">Ver la oferta</a>`:''}</div>`).join(''):''}</li>`}).join(''):'<p class="empty">Todavía no agregaste favoritos.</p>';
+}
+let favEan='';
+$('favForm').addEventListener('submit',async e=>{e.preventDefault();let name=$('favName').value.trim();if(!name&&!favEan){$('favName').focus();return}
+  if(/^\d{8,14}$/.test(name)){if(!eanOk(name)){$('bcStatus').hidden=false;$('bcStatus').textContent='Ese código de barras no es válido. Revisá los números.';return}favEan=name;name=await lookupCode(name);if(!name&&window.N&&N.native){$('bcStatus').hidden=false;$('bcStatus').innerHTML='<span class="spin"></span>Buscando el código en internet…';name=await N.lookupOnline(favEan)}
+    if(name){$('favName').value=name;$('bcStatus').hidden=false;$('bcStatus').textContent=`Código ${favEan}: lo encontré en la base de productos. Revisá el nombre y tocá Agregar.`;return}}
+  if(!name)name='Producto código '+favEan;
+  const f={id:Date.now().toString(36),name,max:+$('favMax').value||0,nota:$('favNote').value.trim(),ts:Date.now()};if(favEan)f.ean=favEan;
+  favs.push(f);favEan='';$('bcStatus').hidden=true;
+  $('favName').value=$('favMax').value=$('favNote').value='';saveFavs();renderFavs()});
+/* código de barras */
+const eanOk=c=>{c=String(c||'').replace(/\D/g,'');if(![8,12,13,14].includes(c.length))return false;const d=c.split('').map(Number),ck=d.pop();let sum=0;d.reverse().forEach((n,i)=>{sum+=n*(i%2===0?3:1)});return (10-sum%10)%10===ck};
+let zxP=null;
+const loadZX=()=>zxP||(zxP=new Promise((res,rej)=>{if(window.ZXing)return res();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';sc.onload=res;sc.onerror=()=>{zxP=null;rej(new Error('zx'))};document.head.appendChild(sc)}));
+async function decodeBarcode(blob){
+  if(window.N&&N.native&&N.barcodeFromBlob){try{return (await N.barcodeFromBlob(blob))||""}catch(e){return ""}}
+  try{if('BarcodeDetector' in window){const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});const bm=await createImageBitmap(blob);const r=await det.detect(bm);bm.close&&bm.close();if(r&&r[0]&&r[0].rawValue)return r[0].rawValue}}catch(e){}
+  try{await loadZX();const url=URL.createObjectURL(blob);try{const rd=new ZXing.BrowserMultiFormatReader();const r=await rd.decodeFromImageUrl(url);return r&&r.getText()}finally{URL.revokeObjectURL(url)}}catch(e){}
+  return '';
+}
+const BPROMPT=code=>`Mirá esta foto de un producto de supermercado argentino o de su código de barras.${code?` El código de barras leído es ${code}.`:' Si se ven los números del código de barras (EAN/UPC), leelos.'}
+Identificá el producto: marca, producto y tamaño o peso, breve (ej. "Yerba Playadito 1 kg"). Usá lo que se vea en el envase o la etiqueta; si solo se ve el código y no estás seguro de qué producto es, dejá nombre vacío.
+Respondé SOLO JSON: {"codigo":"solo dígitos o vacío","nombre":"","seguro":true}`;
+let codesP=null;
+const loadCodes=()=>codesP||(codesP=fetch('codigos.json').then(r=>r.ok?r.json():{}).catch(()=>{codesP=null;return{}}));
+async function lookupCode(c){c=String(c||'').replace(/\D/g,'');if(!c)return'';const d=await loadCodes();const v=d[c]||d[c.padStart(13,'0')]||(c.length===13&&c[0]==='0'?d[c.slice(1)]:'');if(!v)return'';const[b,n,q]=String(v).split('|');return[(b&&!n.toLowerCase().includes(b.toLowerCase()))?b:'',n,q&&!n.toLowerCase().includes(q.toLowerCase())?q:''].filter(Boolean).join(' ')}
+async function handleBarcode(file){
+  $('bcStatus').hidden=false;$('bcStatus').innerHTML='<span class="spin"></span>Leyendo el código…';
+  let blob;try{blob=await shrink(file,1000)}catch(e){$('bcStatus').textContent='No pude abrir la foto.';return}
+  let code=await decodeBarcode(blob);code=String(code||'').replace(/\D/g,'');
+  let name='',fromDb=false;
+  if(eanOk(code)){name=await lookupCode(code);fromDb=!!name}
+  if(!name&&eanOk(code)&&window.N&&N.native){$('bcStatus').innerHTML='<span class="spin"></span>Buscando el código en internet…';name=await N.lookupOnline(code);fromDb=!!name}
+  if(!name&&sample){
+    $('bcStatus').innerHTML='<span class="spin"></span>Buscando qué producto es…';
+    try{const r=await sample.json(BPROMPT(eanOk(code)?code:''),{images:[blob],modelTier:'default'});
+      if(!eanOk(code)&&eanOk(r&&r.codigo))code=String(r.codigo).replace(/\D/g,'');
+      if(r&&r.nombre)name=String(r.nombre)+(r.seguro===false?' (verificá)':'');}catch(e){}
+    if(eanOk(code)){const n2=await lookupCode(code);if(n2){name=n2;fromDb=true}}
+  }
+  if(!eanOk(code))code='';
+  if(!code&&!name){$('bcStatus').textContent='No pude leer el código. Probá con una foto más cerca, derecha y con buena luz, o escribí el nombre.';return}
+  favEan=code;
+  const k=code&&favs.find(f=>f.ean===code);
+  if(name)$('favName').value=name;
+  $('bcStatus').textContent=(k?`Ya lo tenés en favoritos como "${k.name}". `:'')+(code?`Código ${code}. `:'')+(name?(fromDb?'Lo encontré en la base de productos. ':'')+'Revisá el nombre y tocá Agregar.':'No reconocí el producto: escribí el nombre, o agregalo así y lo identifico en la próxima búsqueda.');
+  if(!name)$('favName').focus();
+}
+$('bcCam').onclick=async()=>{if(window.N&&N.native){const c=await N.scanBarcode();if(c){$('favName').value=c;$('favForm').requestSubmit()}return}pick('bcFileCam',false)};$('bcUp').onclick=()=>$('bcFileUp').click();
+['bcFileCam','bcFileUp'].forEach(id=>$(id).addEventListener('change',()=>{const f=$(id).files[0];$(id).value='';if(f)handleBarcode(f)}));
+$('favList').addEventListener('click',e=>{const b=e.target.closest('[data-fdel]');if(!b)return;const id=b.dataset.fdel;
+  if(!favDelArm[id]){favDelArm[id]=1;b.textContent='¿Seguro?';setTimeout(()=>{delete favDelArm[id];renderFavs()},3000);return}
+  delete favDelArm[id];favs=favs.filter(f=>f.id!==id);saveFavs();renderFavs()});
+
+
+/* ---------- precios oficiales (SEPA) ---------- */
+let sepaBusy=false;
+async function syncSepa(manual){
+  if(!(window.N&&N.native)||sepaBusy)return;sepaBusy=true;
+  const st2=document.getElementById('sepaSt');if(st2)st2.innerHTML='<span class="spin"></span>Bajando precios oficiales…';
+  try{const r=await N.syncPrecios(manual);if(manual||r.n)renderSync();const s3=document.getElementById('sepaSt');if(s3)s3.textContent=r.ok?(r.n?'Precios actualizados.':'Ya tenías los precios del '+fdate(r.fecha)+'.'):r.msg}
+  catch(e){const s3=document.getElementById('sepaSt');if(s3)s3.textContent='No pude bajar los precios. Revisá la conexión.'}
+  sepaBusy=false;
+}
+if(window.N&&N.native&&N.preciosConfigurado()){const m=N.preciosInfo();if(m.revisado!==today())setTimeout(()=>syncSepa(false),2500)}
+let pqItem=null;
+const supMatch=it=>{if(st.suc&&it.prov===st.suc.prov&&it.si===st.suc.si)return 3;const n=keyOf(st.super||'');if(!n)return 0;const c=keyOf(it.cadena||'');if(c&&n.includes(c)){if(it.nombre&&n.includes(keyOf(it.nombre)))return 2;return 1}return 0};
+const provTxt=()=>(window.N&&N.preciosProvs?N.preciosProvs():['salta']).map(p=>p==='salta'?'Salta':'Tucumán').join(' y ');
+async function pqData(code){
+  const r=await N.precioDe(code);
+  let name=r.desc?[r.desc,r.marca&&!keyOf(r.desc).includes(keyOf(r.marca))?r.marca:''].filter(Boolean).join(' · '):'';
+  if(!name)name=await lookupCode(code);
+  const best=p=>p.promos.length?Math.min(...p.promos.map(x=>x.precio)):p.precio;
+  const items=r.items.map(x=>Object.assign(x,{m:supMatch(x),b:best(x),d:geoPos&&x.lat!=null?distM(geoPos,{lat:x.lat,lon:x.lon}):null}));
+  items.sort((a,b)=>b.m-a.m||a.b-b.b);
+  const here=items[0]&&items[0].m?items[0]:null;
+  const cheapest=items.length?items.reduce((a,b)=>b.b<a.b?b:a,items[0]):null;
+  const pt=x=>x.promos.map(p=>`${esc(p.leyenda.split(' - Vigencia')[0].slice(0,70))}: ${esc(fmt(p.precio))} c/u`).join(' · ');
+  return{r,name,items,here,cheapest,pt};
+}
+async function pqShow(code,fromScan){
+  $('pqT').textContent='Precio oficial';$('pqBody').innerHTML='<p class="status"><span class="spin"></span>Buscando…</p>';$('pqNote').textContent='';$('pqAdd').hidden=true;$('pqSheet').hidden=false;
+  const d=await pqData(code);const {r,name,items,here,cheapest,pt}=d;
+  $('pqT').textContent=name||('Código '+code);
+  if(!items.length){$('pqBody').innerHTML=`<p>No encontré este producto en los precios oficiales de ${provTxt()}.</p>`;$('pqNote').textContent=N.preciosInfo()[N.preciosProvs()[0]]?'Puede que este súper no lo informe al SEPA, o que el código sea distinto.':'Todavía no bajaste los precios oficiales: andá a Historial y tocá Actualizar precios.';
+    pqItem={name:name||'',price:0};$('pqAdd').hidden=!!fromScan;return}
+  let h='';
+  if(here)h+=`<div class="pqbig"><small>En ${esc(supName(here))}${here.m===1?' (precio de la cadena)':''}</small><b>${esc(fmt(here.precio))}</b>${here.promos.length?`<div class="pm">${pt(here)}</div>`:''}</div>`;
+  else h+=`<p class="status">${st.super?'No encontré este súper en los precios oficiales. ':''}Precios en las sucursales${geoPos?' más cercanas':''}:</p>`;
+  const others=items.filter(x=>x!==here).sort((a,b)=>(a.d!=null&&b.d!=null?a.d-b.d:0)||a.b-b.b);
+  const seen=new Set();const list=[];for(const x of (geoPos?others:others.sort((a,b)=>a.b-b.b))){const k=x.cadena+'|'+x.precio+'|'+x.b;if(seen.has(k)&&!geoPos)continue;seen.add(k);list.push(x);if(list.length>=8)break}
+  if(here&&cheapest.b<here.b-0.5)h+=`<p class="hint">Más barato en ${esc(supName(cheapest))}${cheapest.loc?' ('+esc(cheapest.loc)+')':''}: ${esc(fmt(cheapest.b))}</p>`;
+  h+=`<ul class="pql">${list.map(x=>`<li><span>${esc(supName(x))}</span><b>${esc(fmt(x.precio))}</b><span class="dt">${esc([x.loc,x.dir].filter(Boolean).join(', '))}${x.d!=null?' · a '+(x.d<1000?Math.round(x.d)+' m':(x.d/1000).toFixed(1)+' km'):''}${x.promos.length?' · '+pt(x):''}</span></li>`).join('')}</ul>`;
+  $('pqBody').innerHTML=h;
+  $('pqNote').textContent=`Precios informados al SEPA (Precios Claros, Secretaría de Comercio) al ${fdate(r.fecha)}. Si en la góndola o en la caja es distinto, podés reclamar.`;
+  const ref=here||cheapest;const pr=ref.promos[0]?N.promoFromText(ref.promos[0].leyenda):{tipo:'none',n:0,m:0};
+  pqItem={name:name||'',price:ref.precio,promo:{type:pr.tipo,n:pr.n,m:pr.m,cond:'',apply:true},ean:code};$('pqAdd').hidden=!!fromScan;
+}
+$('pqClose').onclick=()=>{$('pqSheet').hidden=true};
+$('pqAdd').onclick=()=>{$('pqSheet').hidden=true;if(!pqItem)return;editId=null;openSheet({name:pqItem.name,price:pqItem.price||'',unit:'u',qty:1,promo:pqItem.promo||{type:'none'}},'Agregar producto')};
+
+/* ---------- restaurar copia ---------- */
+$('rstFile').addEventListener('change',async()=>{const f=$('rstFile').files[0];$('rstFile').value='';if(!f)return;
+  if(!(await askConfirm('¿Restaurar la copia de seguridad?','Se reemplazan todos los datos de la app por los de la copia.','Sí, restaurar')))return;
+  try{await N.importBackup(await f.text());location.reload()}catch(err){alertMsg('No pude restaurar: el archivo no es una copia de Changuito.')}});
+if(window.N&&N.native&&getLS(RMK)===null){setLS(RMK,'1');setTimeout(()=>N.dailyReminder(true),6000)}
+
+/* ---------- vistas ---------- */
+const VIEWS=['compra','favoritos','historial','estadisticas'];
+function route(){
+  const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'compra';
+  VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v});
+  document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
+  $('tot').hidden=v!=='compra';document.body.style.paddingBottom=v==='compra'?'150px':'40px';
+  if(v==='historial')renderHist();if(v==='estadisticas')renderStats();if(v==='favoritos')renderFavs();
+  window.scrollTo(0,0);
+}
+function refreshKnown(){$('known').innerHTML=knownNames().map(n=>`<option value="${esc(n)}">`).join('');const s=[...new Set(allPurchases().map(h=>h.super).filter(Boolean))];$('supers').innerHTML=s.map(n=>`<option value="${esc(n)}">`).join('')}
+window.addEventListener('hashchange',route);
+render();route();refreshKnown();renderFavs();renderSup();
+
+claude.use('sample').then(s=>{sample=s}).catch(()=>{});
+claude.use('downloads').then(x=>{downloads=x;renderSync()}).catch(()=>{});
+claude.use('db').then(async d=>{
+  let u=null;try{u=await claude.use('user');uid=u?await u.id():null}catch(e){uid=null}
+  db=uid?d:null;if(!db){histLoaded=true;profileLoaded=true;promoLoaded=true;route();renderPromos();return}
+  try{db.doc(P.favs()).onSnapshot(sn=>{favLoaded=true;if(sn.exists){const x=sn.data();if(Array.isArray(x.items)){favs=JSON.parse(JSON.stringify(x.items));try{localStorage.setItem(FKEY,JSON.stringify(favs))}catch(e){}}}else if(favs.length&&!(sn.metadata&&sn.metadata.fromCache)){saveFavs()}renderFavs()},()=>{})}catch(e){}
+  try{db.collection(P.promos()).onSnapshot(sn=>{const m={};sn.docs.forEach(x=>{m[x.id]=JSON.parse(JSON.stringify(x.data()))});myPromos=m;renderPromos()},()=>{})}catch(e){}
+  try{db.doc('promos/jumbo-salta').onSnapshot(sn=>{promoLoaded=true;promoDoc=sn.exists?sn.data():null;renderPromos()},()=>{promoLoaded=true;renderPromos()})}catch(e){promoLoaded=true}
+  db.doc(P.perfil()).get().then(sn=>{if(sn.exists){const x=sn.data();if(!profile||(x.ts||0)>(profile.ts||0)){profile=JSON.parse(JSON.stringify(x));try{localStorage.setItem(PFKEY,JSON.stringify(profile))}catch(e){}}}else if(profile){db.doc(P.perfil()).set(profile).catch(()=>{})}profileLoaded=true;renderPromos()}).catch(()=>{profileLoaded=true;renderPromos()});
+  const tm=setTimeout(()=>{histLoaded=true;route()},10000);
+  try{
+    db.collection(P.compras()).onSnapshot(snap=>{
+      clearTimeout(tm);hist=snap.docs.map(x=>x.data());histLoaded=true;
+      if(!(snap.metadata&&snap.metadata.fromCache)){const first=!snapOk;snapOk=true;if(!getLS(TKEY)&&hist.length)setLS(DKEY,'1');if(first&&getLS(DKEY))syncOneDrive()}
+      const cur=location.hash.slice(1);if(cur==='historial')renderHist();if(cur==='estadisticas')renderStats();
+      refreshKnown();flushPending();renderSup();
+    },()=>{clearTimeout(tm);histLoaded=true;route()});
+  }catch(e){clearTimeout(tm);histLoaded=true;route()}
+}).catch(()=>{histLoaded=true;profileLoaded=true;promoLoaded=true;renderPromos()});
+}
+</script>
+</body>
+</html>
