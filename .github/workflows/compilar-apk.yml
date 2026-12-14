@@ -3,6 +3,7 @@ name: Compilar APK de Changuito
 on:
   push:
     branches: [main]
+    paths-ignore: [scripts/**, .github/workflows/precios-sepa.yml, LEEME.md]
   workflow_dispatch: {}
 
 permissions:
