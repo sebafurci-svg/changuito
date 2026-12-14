@@ -11,6 +11,7 @@ import { BarcodeScanner, BarcodeFormat } from '@capacitor-mlkit/barcode-scanning
 import { TextRecognition } from '@capacitor-mlkit/text-recognition';
 import { initializeApp } from 'firebase/app';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
+import { initializeAppCheck, CustomProvider } from 'firebase/app-check';
 import CONFIG from './config.js';
 
 const NATIVE = Capacitor.isNativePlatform();
@@ -77,19 +78,37 @@ async function http(method, url, data, headers) {
 }
 
 /* ---------------- Gemini (Firebase AI Logic, plan gratuito) ---------------- */
-let model = null;
+let models = null;
 function geminiReady() {
-  if (model) return true;
+  if (models) return true;
   const f = CONFIG.firebase || {};
   if (!f.apiKey || !f.appId) return false;
-  try { const app = initializeApp(f); const ai = getAI(app, { backend: new GoogleAIBackend() }); model = getGenerativeModel(ai, { model: CONFIG.geminiModel || 'gemini-flash-latest', generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } }); return true; } catch (e) { return false; }
+  try {
+    const app = initializeApp(f);
+    // Verificación de aplicaciones (App Check): Firebase la exige para usar Gemini.
+    // La app usa un token de depuración registrado en la consola de Firebase.
+    if (CONFIG.appCheckDebugToken) {
+      self.FIREBASE_APPCHECK_DEBUG_TOKEN = CONFIG.appCheckDebugToken;
+      initializeAppCheck(app, { provider: new CustomProvider({ getToken: async () => { throw new Error('sin proveedor'); } }), isTokenAutoRefreshEnabled: false });
+    }
+    const ai = getAI(app, { backend: new GoogleAIBackend() });
+    const gc = { responseMimeType: 'application/json', temperature: 0.1 };
+    models = [CONFIG.geminiModel || 'gemini-flash-lite-latest', CONFIG.geminiRespaldo].filter(Boolean).map(m => getGenerativeModel(ai, { model: m, generationConfig: gc }));
+    return true;
+  } catch (e) { return false; }
 }
 async function gemini(prompt, blobs) {
   const parts = [{ text: prompt }];
   for (const b of blobs) parts.push({ inlineData: { mimeType: b.type || 'image/jpeg', data: await blobToB64(b) } });
-  const r = await model.generateContent(parts);
-  const t = r.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
-  return JSON.parse(t);
+  let err = null;
+  for (const [i, m] of models.entries()) {
+    try {
+      const r = await Promise.race([m.generateContent(parts), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), i === 0 ? 30000 : 70000))]);
+      const t = r.response.text().trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+      return JSON.parse(t);
+    } catch (e) { err = e; }
+  }
+  throw err || new Error('Gemini no respondió');
 }
 
 /* ---------------- lectura de texto en el teléfono (ML Kit, gratis y sin internet) ---------------- */
