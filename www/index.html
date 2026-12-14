@@ -891,7 +891,7 @@ const setLS=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(
 function syncOneDrive(){}
 const RMK='chg-recordatorio';
 function sepaTxt(){if(!(window.N&&N.native))return'';const m=N.preciosInfo();const pv=N.preciosProvs();const f=pv.map(p=>m[p]).filter(Boolean).sort()[0];
-  return '<span class="dt" style="flex-basis:100%"><b>Precios oficiales (SEPA)</b>: '+(N.preciosConfigurado()?(f?'actualizados al '+esc(fdate(f)):'todavía no descargados'):'se activan al compilar en GitHub')+'</span><label class="chk" style="margin:0"><input type="checkbox" data-prov="salta" '+(pv.includes('salta')?'checked':'')+'> Salta</label><label class="chk" style="margin:0"><input type="checkbox" data-prov="tucuman" '+(pv.includes('tucuman')?'checked':'')+'> Tucumán</label><button type="button" data-sepa>Actualizar precios</button><span class="dt" id="sepaSt" style="flex-basis:100%"></span>'}
+  return '<span class="dt" style="flex-basis:100%"><b>Precios oficiales (SEPA)</b>: '+(N.preciosConfigurado()?(f?'actualizados al '+esc(fdate(f)):'todavía no descargados'):'se activan al compilar en GitHub')+'</span><label class="chk" style="margin:0"><input type="checkbox" data-prov="salta" '+(pv.includes('salta')?'checked':'')+'> Salta</label><label class="chk" style="margin:0"><input type="checkbox" data-prov="tucuman" '+(pv.includes('tucuman')?'checked':'')+'> Tucumán</label><button type="button" data-sepa>Actualizar precios</button><span class="dt" style="flex-basis:100%">Solos, todos los días, se bajan los de la provincia donde estás. El botón baja las provincias marcadas.</span><span class="dt" id="sepaSt" style="flex-basis:100%"></span>'}
 function renderSync(){const rem=getLS(RMK)!=='0';document.querySelectorAll('.odbox').forEach(b=>{b.hidden=!downloads;b.className='odbox';b.innerHTML='<span>Exportá tus compras y estadísticas a Excel, o guardá una copia de seguridad.</span><button type="button" data-xls>Exportar Excel</button>'+(window.N&&N.native?'<button type="button" data-bkp>Copia de seguridad</button><button type="button" data-rst>Restaurar copia</button><label class="chk" style="margin:0;flex-basis:100%"><input type="checkbox" data-rem '+(rem?'checked':'')+'> Recordarme buscar ofertas todos los días a las 8:30</label><span class="dt" style="flex-basis:100%">'+(N.geminiReady()?'Lectura de tickets y carteles: con Gemini.':'Lectura de tickets y carteles: sin IA (falta configurar Gemini).')+'</span>'+sepaTxt():'')})}
 document.addEventListener('click',async e=>{
   if(e.target.closest('[data-bkp]')){try{await N.exportBackup()}catch(err){}}
@@ -1201,14 +1201,25 @@ $('favList').addEventListener('click',e=>{const b=e.target.closest('[data-fdel]'
 
 /* ---------- precios oficiales (SEPA) ---------- */
 let sepaBusy=false;
-async function syncSepa(manual){
+async function syncSepa(manual,soloProv){
   if(!(window.N&&N.native)||sepaBusy)return;sepaBusy=true;
   const st2=document.getElementById('sepaSt');if(st2)st2.innerHTML='<span class="spin"></span>Bajando precios oficiales…';
-  try{const r=await N.syncPrecios(manual);if(manual||r.n)renderSync();const s3=document.getElementById('sepaSt');if(s3)s3.textContent=r.ok?(r.n?'Precios actualizados.':'Ya tenías los precios del '+fdate(r.fecha)+'.'):r.msg}
+  try{const r=await N.syncPrecios(manual,soloProv);if(manual||r.n)renderSync();const s3=document.getElementById('sepaSt');if(s3)s3.textContent=r.ok?(r.n?'Precios actualizados.':'Ya tenías los precios del '+fdate(r.fecha)+'.'):r.msg}
   catch(e){const s3=document.getElementById('sepaSt');if(s3)s3.textContent='No pude bajar los precios. Revisá la conexión.'}
   sepaBusy=false;
 }
-if(window.N&&N.native&&N.preciosConfigurado()){const m=N.preciosInfo();if(m.revisado!==today())setTimeout(()=>syncSepa(false),2500)}
+// Actualización automática: solo la provincia donde estás (según el GPS), una vez por día.
+let sepaAutoT=0;
+async function autoSepa(){
+  if(!(window.N&&N.native&&N.preciosConfigurado())||Date.now()-sepaAutoT<20*60000)return;sepaAutoT=Date.now();
+  const m=N.preciosInfo(),pv=N.preciosProvs();
+  let pos=geoPos&&Date.now()-(geoPos.t||0)<30*60000?geoPos:null;
+  if(!pos)try{pos=await N.getPos()}catch(e){}
+  const prov=N.provDe(pos);
+  if(prov&&pv.includes(prov)){if(m['chk_'+prov]!==today())syncSepa(false,prov);return}
+  if(!pv.some(p=>m[p]))syncSepa(false,pv[0]);
+}
+if(window.N&&N.native){setTimeout(autoSepa,2500);N.onResume(()=>setTimeout(autoSepa,2000))}
 let pqItem=null;
 const supMatch=it=>{if(st.suc&&it.prov===st.suc.prov&&it.si===st.suc.si)return 3;const n=keyOf(st.super||'');if(!n)return 0;const c=keyOf(it.cadena||'');if(c&&n.includes(c)){if(it.nombre&&n.includes(keyOf(it.nombre)))return 2;return 1}return 0};
 const provTxt=()=>(window.N&&N.preciosProvs?N.preciosProvs():['salta']).map(p=>p==='salta'?'Salta':'Tucumán').join(' y ');

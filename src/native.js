@@ -360,13 +360,22 @@ N.preciosProvs = () => { try { return JSON.parse(localStorage.getItem('chg-provs
 N.setPreciosProvs = v => { try { localStorage.setItem('chg-provs', JSON.stringify(v)); } catch (e) {} };
 N.preciosInfo = () => pmeta();
 N.preciosConfigurado = () => !!(CONFIG.preciosBase && !CONFIG.preciosBase.includes('__REPO__'));
-N.syncPrecios = async (force) => {
+// provincia según la ubicación (rectángulos aproximados; Tucumán primero porque es más chica)
+N.provDe = (pos) => {
+  if (!pos) return null; const { lat, lon } = pos;
+  if (lat <= -26.05 && lat >= -28.05 && lon >= -66.25 && lon <= -64.45) return 'tucuman';
+  if (lat <= -21.9 && lat >= -26.45 && lon >= -68.6 && lon <= -62.3) return 'salta';
+  return null;
+};
+// soloProv: baja solo esa provincia (la actualización automática baja solo la provincia donde estás)
+N.syncPrecios = async (force, soloProv) => {
   if (!N.preciosConfigurado()) return { ok: false, msg: 'Los precios oficiales se activan cuando la app se compila en GitHub.' };
   const base = CONFIG.preciosBase;
   const idx = await fetch(base + 'indice.json?t=' + Date.now()).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
   const meta = pmeta(); let n = 0;
-  for (const prov of N.preciosProvs()) {
+  for (const prov of (soloProv ? [soloProv] : N.preciosProvs())) {
     if (!(idx.provincias || []).includes(prov)) continue;
+    meta['chk_' + prov] = today();
     if (!force && meta[prov] && meta[prov] >= idx.fecha) continue;
     const txt = await fetch(base + prov + '.json?t=' + Date.now()).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
     await PIDB.put(prov, txt); delete PRE[prov]; meta[prov] = idx.fecha; n++;
